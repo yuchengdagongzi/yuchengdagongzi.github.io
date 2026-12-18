@@ -13,6 +13,7 @@ import {
   applyCheckinToPlanState,
   computeNextStreak,
   createPlanState,
+  getLocalDateKey,
   getPlanKey,
   loadStore,
   saveStore,
@@ -247,16 +248,23 @@ export function App() {
   }
 
   async function handleSubmitCheckin(message: string) {
-    if (isSubmittingCheckin) return;
+    if (checkinAbortRef.current) return;
 
     const targetKey = activeKey;
     const planSnapshot = activePlan;
+    const today = getLocalDateKey();
+    const alreadyCheckedIn = planSnapshot.lastCheckinDate === today;
+    if (alreadyCheckedIn && planSnapshot.lastCheckin?.message === message) {
+      setPendingCheckinMessage(null);
+      setCheckinError("这条练习已打卡。写一条新的练习记录再提交。");
+      return;
+    }
     const nextStreak = computeNextStreak(
       planSnapshot.streakDays,
       planSnapshot.lastCheckinDate,
+      today,
     );
 
-    checkinAbortRef.current?.abort();
     const controller = new AbortController();
     checkinAbortRef.current = controller;
 
@@ -270,7 +278,7 @@ export function App() {
           mode: "checkin",
           hobby: planSnapshot.plan.hobby,
           message,
-          streakDays: nextStreak,
+          streakDays: alreadyCheckedIn ? 0 : nextStreak,
           completedItemsCount: planSnapshot.checkedItemIds.length,
           completedTasksCount: planSnapshot.doneTaskIds.length,
           skills: planSnapshot.skills,
@@ -291,6 +299,7 @@ export function App() {
           response.source,
           message,
           nextStreak,
+          today,
         );
         return {
           ...prev,
@@ -313,6 +322,8 @@ export function App() {
           ? `${err.message}，当前分数与进度已保留。`
           : "打卡提交失败，请检查网络后重试。",
       );
+    } finally {
+      if (checkinAbortRef.current === controller) checkinAbortRef.current = null;
     }
   }
 
@@ -495,11 +506,9 @@ export function App() {
               errorMessage={checkinError}
               lastCheckin={activePlan.lastCheckin}
               onSubmitCheckin={(msg) => void handleSubmitCheckin(msg)}
-              onRetryCheckin={() => {
-                if (pendingCheckinMessage) {
-                  void handleSubmitCheckin(pendingCheckinMessage);
-                }
-              }}
+              onRetryCheckin={pendingCheckinMessage
+                ? () => void handleSubmitCheckin(pendingCheckinMessage)
+                : undefined}
             />
           </div>
 
