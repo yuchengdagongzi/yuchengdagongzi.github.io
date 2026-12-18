@@ -16,10 +16,7 @@ export function StageList({
   return (
     <section className="panel stages-panel" aria-labelledby="stages-heading">
       <div className="panel-header">
-        <div>
-          <h2 id="stages-heading">三阶段练习路径</h2>
-          <p className="panel-subtitle">按阶段推进，完成一项勾选一项</p>
-        </div>
+        <h2 id="stages-heading">三阶段练习路径</h2>
       </div>
 
       <div className="stages-grid">

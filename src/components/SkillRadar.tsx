@@ -31,10 +31,7 @@ export function SkillRadar({ hobby, skills, lastDeltas }: SkillRadarProps) {
   return (
     <section className="panel radar-panel" aria-labelledby="radar-heading">
       <div className="panel-header">
-        <div>
-          <h2 id="radar-heading">技能雷达</h2>
-          <p className="panel-subtitle">{hobby} · 五维熟练度（满分 100）</p>
-        </div>
+        <h2 id="radar-heading">技能雷达</h2>
         <div className="metric-pill" aria-label={`综合均分 ${averageScore}`}>
           均分 <strong>{averageScore}</strong>
         </div>

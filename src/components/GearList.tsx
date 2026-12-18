@@ -34,12 +34,7 @@ export function GearList({
   return (
     <section className="panel gear-panel" aria-labelledby="gear-heading">
       <div className="panel-header">
-        <div>
-          <h2 id="gear-heading">装备清单</h2>
-          <p className="panel-subtitle">
-            预算口径仅计入「必买」与「平替」，「先别买」用于避坑参考
-          </p>
-        </div>
+        <h2 id="gear-heading">装备清单</h2>
         <div className="budget-summary">
           <div className="budget-numbers">
             <span>

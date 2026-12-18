@@ -33,7 +33,6 @@ export function CheckinPanel({
   onRetryCheckin,
 }: CheckinPanelProps) {
   const inputId = useId();
-  const hintId = useId();
   const errorId = useId();
 
   const [message, setMessage] = useState("");
@@ -83,10 +82,7 @@ export function CheckinPanel({
   return (
     <section className="panel checkin-panel" aria-labelledby="checkin-heading">
       <div className="panel-header">
-        <div>
-          <h2 id="checkin-heading">今日打卡</h2>
-          <p className="panel-subtitle">记录一次具体练习，系统会按动作与连续天数计分</p>
-        </div>
+        <h2 id="checkin-heading">今日打卡</h2>
         <div className="streak-badge" aria-label={`连续打卡 ${streakDays} 天`}>
           连续 <strong>{streakDays}</strong> 天
         </div>
@@ -105,7 +101,7 @@ export function CheckinPanel({
       <form className="checkin-form" onSubmit={handleSubmit} noValidate>
         <div className="field-group">
           <div className="label-row">
-            <label htmlFor={inputId}>今天的 {hobby} 练习记录</label>
+            <label htmlFor={inputId}>{hobby}练习记录</label>
             <span
               className={`char-counter ${charCount > 200 ? "is-over" : ""}`}
               aria-live="off"
@@ -113,9 +109,6 @@ export function CheckinPanel({
               {charCount}/200
             </span>
           </div>
-          <p id={hintId} className="field-hint">
-            例如：今天用三段注水冲了15g豆子，控水比昨天稳（1–200 字）
-          </p>
           <textarea
             ref={inputRef}
             id={inputId}
@@ -136,8 +129,8 @@ export function CheckinPanel({
               }
             }}
             onKeyDown={handleKeyDown}
-            placeholder="写下你今天练了什么、手感或遇到的问题…"
-            aria-describedby={showValidation ? `${hintId} ${errorId}` : hintId}
+            placeholder="例如：今天用三段注水冲了15g豆子，控水比昨天稳（1–200字）"
+            aria-describedby={showValidation ? errorId : undefined}
             aria-invalid={showValidation ? "true" : undefined}
             enterKeyHint="send"
             required
@@ -155,7 +148,7 @@ export function CheckinPanel({
             className="primary-btn"
             disabled={isSubmitting}
           >
-            {isSubmitting ? "正在结算打卡…" : "提交今日打卡"}
+            {isSubmitting ? "结算中…" : "打卡"}
           </button>
         </div>
       </form>

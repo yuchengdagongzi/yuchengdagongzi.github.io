@@ -338,11 +338,8 @@ export function App() {
         <header className="glass-card handbook-header">
           <div className="header-top">
             <div className="title-block">
-              <span className="brand-dot" aria-hidden="true" />
-              <div>
-                <h1>爱好进阶仪表盘</h1>
-                <p className="plan-summary">{activePlan.plan.summary}</p>
-              </div>
+              <h1>爱好进阶仪表盘</h1>
+              <p className="plan-summary">{activePlan.plan.summary}</p>
             </div>
             <div className="active-meta">
               <span className="active-plan-pill">
@@ -431,7 +428,7 @@ export function App() {
                     enterKeyHint="go"
                   />
                   <button type="submit" className="secondary-btn">
-                    生成计划
+                    生成
                   </button>
                 </div>
                 {showCustomError && (
