@@ -79,6 +79,15 @@ export function computeNextStreak(
   return 1;
 }
 
+export function currentStreak(
+  streakDays: number,
+  lastCheckinDate: string | null,
+  today: string = getLocalDateKey(),
+  yesterday: string = getYesterdayLocalDateKey(),
+): number {
+  return lastCheckinDate === today || lastCheckinDate === yesterday ? streakDays : 0;
+}
+
 export function createPlanState(plan: HobbyPlan, source: PlanSource): PlanState {
   return {
     plan: structuredClone(plan),

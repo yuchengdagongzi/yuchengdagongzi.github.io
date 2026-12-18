@@ -13,6 +13,7 @@ import {
   applyCheckinToPlanState,
   computeNextStreak,
   createPlanState,
+  currentStreak,
   getLocalDateKey,
   getPlanKey,
   loadStore,
@@ -518,7 +519,7 @@ export function App() {
                 ...drafts,
                 [activeKey]: message,
               }))}
-              streakDays={activePlan.streakDays}
+              streakDays={currentStreak(activePlan.streakDays, activePlan.lastCheckinDate)}
               checkedItemsCount={activePlan.checkedItemIds.length}
               totalItemsCount={activePlan.plan.items.length}
               doneTasksCount={activePlan.doneTaskIds.length}

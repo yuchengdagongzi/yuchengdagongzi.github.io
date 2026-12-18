@@ -691,6 +691,10 @@ h1 {
   gap: 0.25rem;
 }
 
+.checkin-date {
+  font-size: 0.8rem;
+}
+
 .feedback-score-big {
   font-size: 28px;
   font-weight: 800;

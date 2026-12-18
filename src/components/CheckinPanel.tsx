@@ -81,6 +81,7 @@ export function CheckinPanel({
   }
 
   const showValidation = touched && validationError !== null;
+  const lastCheckinTime = lastCheckin ? new Date(lastCheckin.timestamp) : null;
 
   return (
     <div className="checkin-stack">
@@ -176,6 +177,11 @@ export function CheckinPanel({
 
             <div className="feedback-score-hero">
               <strong className="feedback-score-big">+{lastCheckin.result.totalAdd} 分</strong>
+              {lastCheckinTime && Number.isFinite(lastCheckinTime.getTime()) && (
+                <time className="checkin-date" dateTime={lastCheckinTime.toISOString()}>
+                  {lastCheckinTime.toLocaleDateString("zh-CN", { month: "long", day: "numeric" })}
+                </time>
+              )}
               <span className="feedback-message-quote">「{lastCheckin.message}」</span>
             </div>
 
