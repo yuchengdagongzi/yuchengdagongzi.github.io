@@ -205,6 +205,6 @@ const updatedSkills = plan.data.skills.map((skill) => ({
 
 ## 合并、部署与测试
 
-1. 把 `api/`、`src/data/` 下的两个文件和 `.env.example` 合并到 Vite 项目根目录的对应位置。将 `vercel.json` 的 `regions` 和 `functions["api/hobby.ts"]` 合并到现有配置。Vercel 会把根目录的 `api/hobby.ts` 部署为 Node.js 函数。保留项目已有的 Vite build 脚本。若 TypeScript 配置检查这些导入，给相应配置启用 `allowImportingTsExtensions` 和 `noEmit`。 [Vercel 的 Vite 集成](https://vercel.com/docs/frameworks/frontend/vite)
+1. 当前源码已经包含 Vite 前端和 Vercel 后端。用 Node.js 24 运行 `npm ci` 后执行 `npm run dev`，访问终端显示的本地地址。Vite 开发服务会接同一条 `/api/hobby` 路由，无 Key 时使用兜底。要接真实模型，把服务端值填入忽略的 `.env.local`，运行 `node --env-file=.env.local node_modules/vite/bin/vite.js`。
 2. 在 Vercel 项目的 **Settings → Environment Variables** 中添加 `AI_API_KEY`、`AI_BASE_URL` 和 `AI_MODEL`，选择应用环境后重新部署。模板默认使用 DeepSeek 官方接口和 `deepseek-flash`。函数部署区域由 `vercel.json` 设置为香港 `hkg1`，也可把该值改成新加坡 `sin1`。密钥只填服务端环境变量。 [环境变量](https://vercel.com/docs/environment-variables) · [Function 区域](https://vercel.com/docs/functions/configuring-functions/region) · [DeepSeek 官方接口](https://api-docs.deepseek.com/zh-cn/)
-3. 独立源码包使用 Node.js 24。运行 `npm ci`、`npm run build` 和 `npm run test:api`。源码包的 build 执行 TypeScript 检查，测试自动调用两个模式并启用模拟上游。对已运行的 Vercel 开发服务执行 `npm run test:api -- http://localhost:3000` 可验证实际路由。URL 也可以使用可访问的部署站点地址。
+3. `npm run build` 检查 TypeScript 并生成 `dist/`，`npm run test:api` 自动测试两种模式和模拟上游。开发服务运行后，执行 `npm run test:api -- http://127.0.0.1:5173` 可验证实际路由。端口以终端输出为准，也可以使用可访问的 Vercel Preview 地址。
