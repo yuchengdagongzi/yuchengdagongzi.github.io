@@ -94,7 +94,7 @@ export function App() {
   async function selectHobbyAndTier(hobby: string, tier: BudgetTier) {
     const targetKey = getPlanKey(hobby, tier);
     if (targetKey === activeKey && !isLoadingPlan) {
-      return;
+      return true;
     }
 
     setPlanError(null);
@@ -113,7 +113,7 @@ export function App() {
         activeHobby: hobby,
         activeTier: tier,
       }));
-      return;
+      return true;
     }
 
     const preset = getPreset(hobby, tier);
@@ -133,7 +133,7 @@ export function App() {
           [targetKey]: createPlanState(preset, "preset"),
         },
       }));
-      return;
+      return true;
     }
 
     const seq = ++planRequestSeqRef.current;
@@ -149,7 +149,7 @@ export function App() {
         { mode: "plan", hobby, budgetTier: tier },
         { signal: controller.signal },
       );
-      if (seq !== planRequestSeqRef.current) return;
+      if (seq !== planRequestSeqRef.current) return false;
 
       cancelPendingCheckin();
       const newPlanState = createPlanState(response.data, response.source);
@@ -174,8 +174,9 @@ export function App() {
       setPendingPlanLabel(null);
       setPlanError(null);
       setFailedPlanTarget(null);
+      return true;
     } catch (err) {
-      if (controller.signal.aborted || seq !== planRequestSeqRef.current) return;
+      if (controller.signal.aborted || seq !== planRequestSeqRef.current) return false;
       setIsLoadingPlan(false);
       setPendingPlanLabel(null);
       setFailedPlanTarget({ hobby, tier });
@@ -184,6 +185,7 @@ export function App() {
           ? `${err.message}，已保留当前计划。`
           : "生成计划失败，已保留当前计划。",
       );
+      return false;
     }
   }
 
@@ -192,7 +194,14 @@ export function App() {
     const len = codePointLength(trimmed);
     if (len === 0) return "请输入 1–20 字的爱好名称。";
     if (len > 20) return `已超出 ${len - 20} 字，请控制在 20 字以内。`;
+    if (/[\u0000-\u001f\u007f]/.test(trimmed)) return "爱好名称不能包含控制字符。";
     return null;
+  }
+
+  async function submitCustomHobby(hobby: string, tier: BudgetTier) {
+    if (await selectHobbyAndTier(hobby, tier)) {
+      setCustomInput((current) => current.trim() === hobby ? "" : current);
+    }
   }
 
   function handleCustomSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -205,9 +214,8 @@ export function App() {
     }
     setCustomError(null);
     const trimmed = customInput.trim();
-    setCustomInput("");
     setCustomTouched(false);
-    void selectHobbyAndTier(trimmed, store.activeTier);
+    void submitCustomHobby(trimmed, store.activeTier);
   }
 
   function handleToggleItem(itemId: string) {
@@ -433,7 +441,6 @@ export function App() {
                   id={customInputId}
                   name="customHobby"
                   type="text"
-                  maxLength={20}
                   value={customInput}
                   onChange={(e) => {
                     const next = e.target.value;
@@ -478,7 +485,7 @@ export function App() {
                   type="button"
                   className="secondary-btn"
                   onClick={() =>
-                    void selectHobbyAndTier(
+                    void submitCustomHobby(
                       failedPlanTarget.hobby,
                       failedPlanTarget.tier,
                     )
