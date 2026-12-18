@@ -14,7 +14,7 @@ interface CheckinPanelProps {
   errorMessage: string | null;
   lastCheckin: CheckinRecord | null;
   onSubmitCheckin: (message: string) => void;
-  onRetryCheckin?: () => void;
+  canRetry: boolean;
 }
 
 function codePointLength(value: string): number {
@@ -34,7 +34,7 @@ export function CheckinPanel({
   errorMessage,
   lastCheckin,
   onSubmitCheckin,
-  onRetryCheckin,
+  canRetry,
 }: CheckinPanelProps) {
   const inputId = useId();
   const errorId = useId();
@@ -150,11 +150,11 @@ export function CheckinPanel({
         {errorMessage && (
           <div className="error-banner" role="alert">
             <p>{errorMessage}</p>
-            {onRetryCheckin && (
+            {canRetry && (
               <button
                 type="button"
                 className="secondary-btn"
-                onClick={onRetryCheckin}
+                onClick={submitCurrent}
                 disabled={isSubmitting}
               >
                 重试

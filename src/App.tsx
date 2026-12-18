@@ -47,7 +47,7 @@ export function App() {
 
   const [isSubmittingCheckin, setIsSubmittingCheckin] = useState(false);
   const [checkinError, setCheckinError] = useState<string | null>(null);
-  const [pendingCheckinMessage, setPendingCheckinMessage] = useState<string | null>(null);
+  const [canRetryCheckin, setCanRetryCheckin] = useState(false);
   const [checkinDrafts, setCheckinDrafts] = useState<Record<string, string>>({});
 
   const customInputId = useId();
@@ -88,7 +88,7 @@ export function App() {
     checkinAbortRef.current = null;
     setIsSubmittingCheckin(false);
     setCheckinError(null);
-    setPendingCheckinMessage(null);
+    setCanRetryCheckin(false);
   }
 
   async function selectHobbyAndTier(hobby: string, tier: BudgetTier) {
@@ -264,7 +264,7 @@ export function App() {
     const today = getLocalDateKey();
     const alreadyCheckedIn = planSnapshot.lastCheckinDate === today;
     if (alreadyCheckedIn && planSnapshot.lastCheckin?.message === message) {
-      setPendingCheckinMessage(null);
+      setCanRetryCheckin(false);
       setCheckinError("这条练习已打卡。写一条新的练习记录再提交。");
       return;
     }
@@ -279,7 +279,7 @@ export function App() {
 
     setIsSubmittingCheckin(true);
     setCheckinError(null);
-    setPendingCheckinMessage(message);
+    setCanRetryCheckin(false);
 
     try {
       const response = await fetchHobby(
@@ -319,7 +319,7 @@ export function App() {
         };
       });
       setIsSubmittingCheckin(false);
-      setPendingCheckinMessage(null);
+      setCanRetryCheckin(false);
       setCheckinError(null);
       setCheckinDrafts((drafts) => {
         if (drafts[targetKey]?.replace(/[\r\n]+/g, " ").trim() !== message) return drafts;
@@ -332,6 +332,7 @@ export function App() {
         return;
       }
       setIsSubmittingCheckin(false);
+      setCanRetryCheckin(true);
       setCheckinError(
         err instanceof Error
           ? `${err.message}，当前分数与进度已保留。`
@@ -526,9 +527,7 @@ export function App() {
               errorMessage={checkinError}
               lastCheckin={activePlan.lastCheckin}
               onSubmitCheckin={(msg) => void handleSubmitCheckin(msg)}
-              onRetryCheckin={pendingCheckinMessage
-                ? () => void handleSubmitCheckin(pendingCheckinMessage)
-                : undefined}
+              canRetry={canRetryCheckin}
             />
           </div>
 
