@@ -5,6 +5,7 @@ import type {
   Skill,
 } from "../data/hobby-types.ts";
 import { getPreset } from "../data/presets.ts";
+import { areSkills, isBudgetTier, isCheckinResult, isHobbyPlan, isInteger, isRecord } from "../data/validation.ts";
 
 export type PlanSource = "preset" | "ai" | "fallback";
 
@@ -92,6 +93,42 @@ export function createPlanState(plan: HobbyPlan, source: PlanSource): PlanState 
   };
 }
 
+function knownIds(value: unknown, known: string[]): string[] {
+  if (!Array.isArray(value)) return [];
+  return known.filter((id) => value.includes(id));
+}
+
+function readPlanState(value: unknown): PlanState | undefined {
+  if (!isRecord(value) || !isHobbyPlan(value.plan)) return undefined;
+  const { plan, source, skills, lastCheckin, lastDeltas } = value;
+  const progress = createPlanState(plan, source === "ai" || source === "preset" ? source : "fallback");
+  progress.checkedItemIds = knownIds(value.checkedItemIds, plan.items.map(({ id }) => id));
+  progress.doneTaskIds = knownIds(value.doneTaskIds, plan.stages.flatMap(({ tasks }) => tasks.map(({ id }) => id)));
+  if (areSkills(skills) && skills.every(({ name }, index) => name === plan.skills[index].name)) {
+    progress.skills = skills;
+  }
+  if (typeof value.lastCheckinDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.lastCheckinDate)
+    && isInteger(value.streakDays, 1, 10_000)) {
+    progress.lastCheckinDate = value.lastCheckinDate;
+    progress.streakDays = value.streakDays;
+  }
+  if (isRecord(lastCheckin) && isCheckinResult(lastCheckin.result)
+    && (lastCheckin.source === "ai" || lastCheckin.source === "fallback")
+    && typeof lastCheckin.message === "string" && typeof lastCheckin.timestamp === "string") {
+    progress.lastCheckin = {
+      result: lastCheckin.result, source: lastCheckin.source,
+      message: lastCheckin.message, timestamp: lastCheckin.timestamp,
+    };
+  }
+  if (isRecord(lastDeltas)) {
+    progress.lastDeltas = Object.fromEntries(progress.skills.flatMap(({ name }) => {
+      const add = lastDeltas[name];
+      return isInteger(add, 0, 12) ? [[name, add]] : [];
+    }));
+  }
+  return progress;
+}
+
 export function loadStore(): PersistedStore {
   const fallbackHobby = "手冲咖啡";
   const fallbackTier: BudgetTier = 800;
@@ -109,35 +146,38 @@ export function loadStore(): PersistedStore {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaultStore;
-    const parsed = JSON.parse(raw) as Partial<PersistedStore>;
+    const parsed: unknown = JSON.parse(raw);
     if (
-      parsed?.version !== 1 ||
-      typeof parsed.activeHobby !== "string" ||
-      !BUDGET_TIERS.includes(parsed.activeTier as BudgetTier) ||
-      typeof parsed.plans !== "object" ||
-      parsed.plans === null
+      !isRecord(parsed) || parsed.version !== 1 || !isRecord(parsed.plans)
     ) {
       return defaultStore;
     }
 
-    const activeKey = getPlanKey(parsed.activeHobby, parsed.activeTier as BudgetTier);
-    if (!parsed.plans[activeKey]) {
-      const preset = getPreset(parsed.activeHobby, parsed.activeTier as BudgetTier);
+    const plans = { ...defaultStore.plans };
+    for (const [key, saved] of Object.entries(parsed.plans)) {
+      const state = readPlanState(saved);
+      if (state && key === getPlanKey(state.plan.hobby, state.plan.budgetTier)) plans[key] = state;
+    }
+    let activeHobby = typeof parsed.activeHobby === "string" ? parsed.activeHobby : fallbackHobby;
+    let activeTier = isBudgetTier(parsed.activeTier) ? parsed.activeTier : fallbackTier;
+    const activeKey = getPlanKey(activeHobby, activeTier);
+    if (!plans[activeKey]) {
+      const preset = getPreset(activeHobby, activeTier);
       if (preset) {
-        parsed.plans[activeKey] = createPlanState(preset, "preset");
+        plans[activeKey] = createPlanState(preset, "preset");
       } else {
-        return defaultStore;
+        activeHobby = fallbackHobby;
+        activeTier = fallbackTier;
       }
     }
 
     return {
       version: 1,
-      activeHobby: parsed.activeHobby,
-      activeTier: parsed.activeTier as BudgetTier,
-      customHobbies: Array.isArray(parsed.customHobbies)
-        ? parsed.customHobbies.filter((h): h is string => typeof h === "string")
-        : [],
-      plans: parsed.plans,
+      activeHobby,
+      activeTier,
+      customHobbies: [...new Set(Object.values(plans).map(({ plan }) => plan.hobby))]
+        .filter((hobby) => !PRESET_HOBBIES.some((preset) => preset === hobby)),
+      plans,
     };
   } catch {
     return defaultStore;
@@ -160,10 +200,7 @@ export function applyCheckinToPlanState(
   nextStreakDays: number,
   today: string = getLocalDateKey(),
 ): PlanState {
-  const deltaMap: Record<string, number> = {};
-  for (const delta of result.deltas) {
-    deltaMap[delta.name] = delta.add;
-  }
+  const deltaMap = Object.fromEntries(result.deltas.map(({ name, add }) => [name, add]));
 
   const updatedSkills = state.skills.map((skill) => {
     const add = deltaMap[skill.name] ?? 0;
