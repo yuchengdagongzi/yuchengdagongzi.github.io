@@ -38,7 +38,7 @@ export function GearList({
         <div className="budget-summary">
           <div className="budget-numbers">
             <span>
-              合计 <strong>¥{plannedTotal}</strong> / ¥{budgetTier}
+              预计支出 <strong>¥{plannedTotal}</strong> / ¥{budgetTier}
             </span>
             <span className="budget-checked">
               已备 {checkedCount}/{items.length} 件（¥{checkedTotal}）
@@ -50,6 +50,11 @@ export function GearList({
             value={Math.min(budgetTier, plannedTotal)}
             aria-label={`预算使用 ${plannedTotal} 元，上限 ${budgetTier} 元`}
           />
+          <p className="budget-detail">
+            {plannedTotal <= budgetTier
+              ? `预计剩余 ¥${budgetTier - plannedTotal}`
+              : `超出预算 ¥${plannedTotal - budgetTier}`}，按必买和平替计算
+          </p>
         </div>
       </div>
 
