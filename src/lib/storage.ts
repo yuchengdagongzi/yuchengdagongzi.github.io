@@ -25,6 +25,7 @@ export interface PlanState {
   streakDays: number;
   lastCheckinDate: string | null;
   lastCheckin: CheckinRecord | null;
+  checkins: CheckinRecord[];
   lastDeltas: Record<string, number>;
 }
 
@@ -33,6 +34,7 @@ interface PersistedStore {
   activeHobby: string;
   activeTier: BudgetTier;
   customHobbies: string[];
+  favoriteKeys: string[];
   plans: Record<string, PlanState>;
 }
 
@@ -98,6 +100,7 @@ export function createPlanState(plan: HobbyPlan, source: PlanSource): PlanState 
     streakDays: 0,
     lastCheckinDate: null,
     lastCheckin: null,
+    checkins: [],
     lastDeltas: {},
   };
 }
@@ -105,6 +108,13 @@ export function createPlanState(plan: HobbyPlan, source: PlanSource): PlanState 
 function knownIds(value: unknown, known: string[]): string[] {
   if (!Array.isArray(value)) return [];
   return known.filter((id) => value.includes(id));
+}
+
+function isCheckinRecord(value: unknown): value is CheckinRecord {
+  return isRecord(value) && isCheckinResult(value.result)
+    && (value.source === "ai" || value.source === "fallback")
+    && typeof value.message === "string" && typeof value.timestamp === "string"
+    && Number.isFinite(Date.parse(value.timestamp));
 }
 
 function readPlanState(value: unknown): PlanState | undefined {
@@ -121,14 +131,12 @@ function readPlanState(value: unknown): PlanState | undefined {
     progress.lastCheckinDate = value.lastCheckinDate;
     progress.streakDays = value.streakDays;
   }
-  if (isRecord(lastCheckin) && isCheckinResult(lastCheckin.result)
-    && (lastCheckin.source === "ai" || lastCheckin.source === "fallback")
-    && typeof lastCheckin.message === "string" && typeof lastCheckin.timestamp === "string") {
-    progress.lastCheckin = {
-      result: lastCheckin.result, source: lastCheckin.source,
-      message: lastCheckin.message, timestamp: lastCheckin.timestamp,
-    };
-  }
+  progress.checkins = Array.isArray(value.checkins) ? value.checkins.filter(isCheckinRecord) : [];
+  // V1.0 only saved the latest entry. Preserve that entry in the new history.
+  if (isCheckinRecord(lastCheckin) && !progress.checkins.some(
+    (entry) => entry.timestamp === lastCheckin.timestamp && entry.message === lastCheckin.message,
+  )) progress.checkins.push(lastCheckin);
+  progress.lastCheckin = isCheckinRecord(lastCheckin) ? lastCheckin : (progress.checkins.at(-1) ?? null);
   if (isRecord(lastDeltas)) {
     progress.lastDeltas = Object.fromEntries(progress.skills.flatMap(({ name }) => {
       const add = lastDeltas[name];
@@ -147,6 +155,7 @@ export function loadStore(): PersistedStore {
     activeHobby: fallbackHobby,
     activeTier: fallbackTier,
     customHobbies: [],
+    favoriteKeys: [],
     plans: {
       [getPlanKey(fallbackHobby, fallbackTier)]: createPlanState(initialPreset, "preset"),
     },
@@ -186,6 +195,11 @@ export function loadStore(): PersistedStore {
       activeTier,
       customHobbies: [...new Set(Object.values(plans).map(({ plan }) => plan.hobby))]
         .filter((hobby) => !PRESET_HOBBIES.some((preset) => preset === hobby)),
+      favoriteKeys: Array.isArray(parsed.favoriteKeys)
+        ? [...new Set(parsed.favoriteKeys.filter(
+          (key): key is string => typeof key === "string" && Object.hasOwn(plans, key),
+        ))]
+        : [],
       plans,
     };
   } catch {
@@ -216,18 +230,15 @@ export function applyCheckinToPlanState(
     const nextScore = Math.min(100, Math.max(0, skill.score + add));
     return { name: skill.name, score: nextScore };
   });
+  const checkin = { result, source, message, timestamp: new Date().toISOString() };
 
   return {
     ...state,
     skills: updatedSkills,
     streakDays: nextStreakDays,
     lastCheckinDate: today,
-    lastCheckin: {
-      result,
-      source,
-      message,
-      timestamp: new Date().toISOString(),
-    },
+    lastCheckin: checkin,
+    checkins: [...state.checkins, checkin],
     lastDeltas: deltaMap,
   };
 }

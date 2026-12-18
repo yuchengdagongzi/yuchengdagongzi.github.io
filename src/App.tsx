@@ -7,6 +7,7 @@ import { StageList } from "./components/StageList.tsx";
 import type { BudgetTier } from "./data/hobby-types.ts";
 import { getPreset } from "./data/presets.ts";
 import { fetchHobby } from "./hobby-api.ts";
+import { downloadProgress } from "./lib/export-progress.ts";
 import {
   BUDGET_TIERS,
   PRESET_HOBBIES,
@@ -83,6 +84,16 @@ export function App() {
       (h) => !(PRESET_HOBBIES as readonly string[]).includes(h),
     ),
   ];
+  const isFavorite = store.favoriteKeys.includes(activeKey);
+
+  function toggleFavorite(key: string) {
+    setStore((previous) => {
+      const favoriteKeys = previous.favoriteKeys.includes(key)
+        ? previous.favoriteKeys.filter((saved) => saved !== key)
+        : [...previous.favoriteKeys, key];
+      return { ...previous, favoriteKeys };
+    });
+  }
 
   function cancelPendingCheckin() {
     checkinAbortRef.current?.abort();
@@ -472,7 +483,49 @@ export function App() {
             </form>
           </div>
 
-          <a className="mobile-checkin-link" href="#today-checkin">去今日打卡</a>
+          <div className="plan-library">
+            <div className="plan-library-actions">
+              <button
+                type="button"
+                className="secondary-btn"
+                aria-label="收藏当前方案"
+                aria-pressed={isFavorite}
+                onClick={() => toggleFavorite(activeKey)}
+              >
+                {isFavorite ? "已收藏" : "收藏当前方案"}
+              </button>
+              <button
+                type="button"
+                className="secondary-btn"
+                onClick={() => downloadProgress(Object.values(store.plans))}
+              >
+                导出成长记录
+              </button>
+              <a className="mobile-checkin-link" href="#today-checkin">去今日打卡</a>
+            </div>
+            {store.favoriteKeys.length > 0 && (
+              <div className="favorite-plans">
+                <h2>我的收藏</h2>
+                <ul aria-label="已收藏方案">
+                  {store.favoriteKeys.map((key) => {
+                    const { hobby, budgetTier } = store.plans[key].plan;
+                    return (
+                      <li key={key}>
+                        <button
+                          type="button"
+                          className="pill-btn"
+                          aria-pressed={key === activeKey}
+                          onClick={() => void selectHobbyAndTier(hobby, budgetTier)}
+                        >
+                          {hobby} · ¥{budgetTier}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+          </div>
 
           {isLoadingPlan && (
             <div className="loading-banner" role="status">

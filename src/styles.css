@@ -145,6 +145,45 @@ label:has(input[type="checkbox"]:focus-visible) {
   display: none;
 }
 
+.plan-library {
+  margin-top: 0.7rem;
+}
+
+.plan-library-actions,
+.favorite-plans,
+.favorite-plans ul {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.favorite-plans {
+  margin-top: 0.45rem;
+}
+
+.favorite-plans h2 {
+  color: var(--ink-secondary);
+  font-size: 14px;
+}
+
+.favorite-plans ul {
+  list-style: none;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.favorite-plans li {
+  min-width: 0;
+}
+
+.plan-library [aria-pressed="true"] {
+  color: #144996;
+  background: #d9e9fc;
+  border-color: #7da6d5;
+}
+
 .header-top {
   display: flex;
   flex-wrap: wrap;

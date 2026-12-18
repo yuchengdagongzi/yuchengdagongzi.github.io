@@ -205,6 +205,8 @@ const updatedSkills = plan.data.skills.map((skill) => ({
 
 ## 合并、部署与测试
 
+V1.1 的收藏及成长记录导出由浏览器处理。收藏按爱好和预算区分，导出可下载 UTF-8 文本，包含各已打开的计划、打卡明细和当前进度。升级时会带上旧版仍保存的最近一条打卡。收藏、历史和进度使用浏览器本地存储，同一个人换域名、设备或浏览器时需要重新积累进度。导出的文本可留存和分享。
+
 1. 当前源码已经包含 Vite 前端和 Vercel 后端。用 Node.js 24 运行 `npm ci` 后执行 `npm run dev`，访问终端显示的本地地址。Vite 开发服务会接同一条 `/api/hobby` 路由，无 Key 时使用兜底。要接真实模型，把服务端值填入忽略的 `.env.local`，运行 `node --env-file=.env.local node_modules/vite/bin/vite.js`。
 2. 在 Vercel 项目的 **Settings → Environment Variables** 中添加 `AI_API_KEY`、`AI_BASE_URL` 和 `AI_MODEL`，选择应用环境后重新部署。模板默认使用 DeepSeek 官方接口和 `deepseek-flash`。函数部署区域由 `vercel.json` 设置为香港 `hkg1`，也可把该值改成新加坡 `sin1`。密钥只填服务端环境变量。 [环境变量](https://vercel.com/docs/environment-variables) · [Function 区域](https://vercel.com/docs/functions/configuring-functions/region) · [DeepSeek 官方接口](https://api-docs.deepseek.com/zh-cn/)
 3. `npm run build` 检查 TypeScript 并生成 `dist/`，`npm run test:api` 自动测试两种模式和模拟上游。开发服务运行后，执行 `npm run test:api -- http://127.0.0.1:5173` 可验证实际路由。端口以终端输出为准，也可以使用可访问的 Vercel Preview 地址。
