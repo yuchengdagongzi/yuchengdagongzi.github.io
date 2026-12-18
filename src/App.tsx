@@ -385,7 +385,7 @@ export function App() {
         <header className="glass-card handbook-header">
           <div className="header-top">
             <div className="title-inline">
-              <h1>爱好进阶仪表盘</h1>
+              <h1>知阶</h1>
               <span className="title-sep" aria-hidden="true">·</span>
               <p className="plan-summary">{activePlan.plan.summary}</p>
             </div>

@@ -6,7 +6,7 @@ export function formatProgress(plans: PlanState[], exportedAt: Date): string {
   });
   const today = getLocalDateKey(exportedAt);
   const yesterday = getYesterdayLocalDateKey(exportedAt);
-  const lines = ["我的爱好成长记录", `导出时间 ${dateTime.format(exportedAt)}`, ""];
+  const lines = ["知阶成长记录", `导出时间 ${dateTime.format(exportedAt)}`, ""];
   for (const state of plans) {
     const { plan, skills, checkedItemIds, doneTaskIds, checkins } = state;
     const completedItems = plan.items.filter(({ id }) => checkedItemIds.includes(id));
@@ -43,7 +43,7 @@ export function downloadProgress(plans: PlanState[]): void {
   const downloadUrl = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = downloadUrl;
-  link.download = `爱好成长记录-${getLocalDateKey(now)}.txt`;
+  link.download = `知阶成长记录-${getLocalDateKey(now)}.txt`;
   document.body.append(link);
   link.click();
   link.remove();
