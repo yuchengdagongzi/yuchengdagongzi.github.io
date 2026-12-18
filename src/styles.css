@@ -70,6 +70,7 @@ li {
 }
 
 :where(button, [role="button"], input[type="text"], textarea):focus-visible,
+.mobile-checkin-link:focus-visible,
 .budget-pill:has(input:focus-visible),
 label:has(input[type="checkbox"]:focus-visible) {
   outline: 2px solid var(--accent);
@@ -138,6 +139,10 @@ label:has(input[type="checkbox"]:focus-visible) {
   margin-bottom: 0.85rem;
   background: var(--glass-bg-strong);
   padding: 0.8rem 1rem;
+}
+
+.mobile-checkin-link {
+  display: none;
 }
 
 .header-top {
@@ -998,7 +1003,21 @@ h1 {
 
   .bento-grid,
   .insights-bottom-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mobile-checkin-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 0.3rem;
+    color: var(--accent);
+  }
+
+  .active-plan-pill,
+  .pill-btn {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
   }
 
   .custom-hobby-form {

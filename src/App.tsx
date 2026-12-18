@@ -472,6 +472,8 @@ export function App() {
             </form>
           </div>
 
+          <a className="mobile-checkin-link" href="#today-checkin">去今日打卡</a>
+
           {isLoadingPlan && (
             <div className="loading-banner" role="status">
               <progress aria-label="正在生成自定义爱好计划" />

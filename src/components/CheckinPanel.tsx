@@ -85,7 +85,7 @@ export function CheckinPanel({
 
   return (
     <div className="checkin-stack">
-      <section className="panel checkin-composer" aria-labelledby="checkin-heading">
+      <section id="today-checkin" tabIndex={-1} className="panel checkin-composer" aria-labelledby="checkin-heading">
         <div className="panel-header">
           <h2 id="checkin-heading">今日打卡</h2>
           <div className="streak-badge" aria-label={`连续打卡 ${streakDays} 天`}>
