@@ -3,6 +3,8 @@ import type { CheckinRecord } from "../lib/storage.ts";
 
 interface CheckinPanelProps {
   hobby: string;
+  message: string;
+  onMessageChange: (message: string) => void;
   streakDays: number;
   checkedItemsCount: number;
   totalItemsCount: number;
@@ -21,6 +23,8 @@ function codePointLength(value: string): number {
 
 export function CheckinPanel({
   hobby,
+  message,
+  onMessageChange,
   streakDays,
   checkedItemsCount,
   totalItemsCount,
@@ -35,7 +39,6 @@ export function CheckinPanel({
   const inputId = useId();
   const errorId = useId();
 
-  const [message, setMessage] = useState("");
   const [touched, setTouched] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -108,7 +111,7 @@ export function CheckinPanel({
               value={message}
               onChange={(e) => {
                 const next = e.target.value;
-                setMessage(next);
+                onMessageChange(next);
                 if (validationError) {
                   setValidationError(validate(next));
                 }

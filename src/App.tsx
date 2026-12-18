@@ -48,6 +48,7 @@ export function App() {
   const [isSubmittingCheckin, setIsSubmittingCheckin] = useState(false);
   const [checkinError, setCheckinError] = useState<string | null>(null);
   const [pendingCheckinMessage, setPendingCheckinMessage] = useState<string | null>(null);
+  const [checkinDrafts, setCheckinDrafts] = useState<Record<string, string>>({});
 
   const customInputId = useId();
   const customErrorId = useId();
@@ -312,6 +313,12 @@ export function App() {
       setIsSubmittingCheckin(false);
       setPendingCheckinMessage(null);
       setCheckinError(null);
+      setCheckinDrafts((drafts) => {
+        if (drafts[targetKey]?.replace(/[\r\n]+/g, " ").trim() !== message) return drafts;
+        const next = { ...drafts };
+        delete next[targetKey];
+        return next;
+      });
     } catch (err) {
       if (controller.signal.aborted || currentActiveKeyRef.current !== targetKey) {
         return;
@@ -496,7 +503,13 @@ export function App() {
 
           <div className="bento-col-checkin">
             <CheckinPanel
+              key={activeKey}
               hobby={activePlan.plan.hobby}
+              message={checkinDrafts[activeKey] ?? ""}
+              onMessageChange={(message) => setCheckinDrafts((drafts) => ({
+                ...drafts,
+                [activeKey]: message,
+              }))}
               streakDays={activePlan.streakDays}
               checkedItemsCount={activePlan.checkedItemIds.length}
               totalItemsCount={activePlan.plan.items.length}
