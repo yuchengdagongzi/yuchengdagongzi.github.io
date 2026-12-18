@@ -1,7 +1,7 @@
-import { ProgressRing } from "./components/ProgressRing.tsx";
 import { useEffect, useId, useRef, useState } from "react";
 import { CheckinPanel } from "./components/CheckinPanel.tsx";
 import { GearList } from "./components/GearList.tsx";
+import { ProgressRing } from "./components/ProgressRing.tsx";
 import { SkillRadar } from "./components/SkillRadar.tsx";
 import { StageList } from "./components/StageList.tsx";
 import type { BudgetTier } from "./data/hobby-types.ts";
@@ -326,6 +326,14 @@ export function App() {
   const progressPercent =
     totalCheckables > 0 ? (completedCheckables / totalCheckables) * 100 : 0;
 
+  const averageScore =
+    activePlan.skills.length > 0
+      ? Math.round(
+          activePlan.skills.reduce((sum, s) => sum + s.score, 0) /
+            activePlan.skills.length,
+        )
+      : 0;
+
   const showCustomError = customTouched && customError !== null;
 
   return (
@@ -337,42 +345,15 @@ export function App() {
 
         <header className="glass-card handbook-header">
           <div className="header-top">
-            <div className="title-block">
+            <div className="title-inline">
               <h1>爱好进阶仪表盘</h1>
+              <span className="title-sep" aria-hidden="true">·</span>
               <p className="plan-summary">{activePlan.plan.summary}</p>
             </div>
-            <div className="active-meta">
-              <span className="active-plan-pill">
-                {activePlan.plan.hobby} · ¥{activePlan.plan.budgetTier}
-              </span>
-              <span className="source-tag">{SOURCE_LABEL[activePlan.source]}</span>
-            </div>
-          </div>
 
-          <div className="controls-bar">
-            <div className="control-block">
-              <span className="control-label">选择爱好</span>
-              <div className="hobby-pills" role="group" aria-label="预设与已添加爱好">
-                {allHobbies.map((hobby) => {
-                  const isSelected = store.activeHobby === hobby;
-                  return (
-                    <button
-                      key={hobby}
-                      type="button"
-                      className={`pill-btn ${isSelected ? "is-active" : ""}`}
-                      aria-pressed={isSelected}
-                      onClick={() => void selectHobbyAndTier(hobby, store.activeTier)}
-                    >
-                      {hobby}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="control-row-split">
+            <div className="header-right">
               <fieldset className="budget-fieldset">
-                <legend className="control-label">预算档位</legend>
+                <legend className="visually-hidden">预算档位</legend>
                 <div className="budget-radios">
                   {BUDGET_TIERS.map((tier) => {
                     const checked = store.activeTier === tier;
@@ -396,54 +377,78 @@ export function App() {
                 </div>
               </fieldset>
 
-              <form
-                className="custom-hobby-form"
-                onSubmit={handleCustomSubmit}
-                noValidate
-              >
-                <label htmlFor={customInputId} className="control-label">
-                  自定义爱好（1–20 字）
-                </label>
-                <div className="custom-input-row">
-                  <input
-                    id={customInputId}
-                    name="customHobby"
-                    type="text"
-                    maxLength={20}
-                    value={customInput}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      setCustomInput(next);
-                      if (customError) setCustomError(validateCustomHobby(next));
-                    }}
-                    onBlur={() => {
-                      if (customInput.length > 0) {
-                        setCustomTouched(true);
-                        setCustomError(validateCustomHobby(customInput));
-                      }
-                    }}
-                    placeholder="如：水彩速写、羽毛球"
-                    aria-describedby={showCustomError ? customErrorId : undefined}
-                    aria-invalid={showCustomError ? "true" : undefined}
-                    enterKeyHint="go"
-                  />
-                  <button type="submit" className="secondary-btn">
-                    生成
-                  </button>
-                </div>
-                {showCustomError && (
-                  <p id={customErrorId} className="field-error" role="alert">
-                    {customError}
-                  </p>
-                )}
-              </form>
+              <span className="active-plan-pill">
+                {activePlan.plan.hobby} · ¥{activePlan.plan.budgetTier}
+              </span>
+              <span className="source-tag">{SOURCE_LABEL[activePlan.source]}</span>
             </div>
+          </div>
+
+          <div className="controls-strip">
+            <div className="hobby-pills" role="group" aria-label="选择爱好">
+              {allHobbies.map((hobby) => {
+                const isSelected = store.activeHobby === hobby;
+                return (
+                  <button
+                    key={hobby}
+                    type="button"
+                    className={`pill-btn ${isSelected ? "is-active" : ""}`}
+                    aria-pressed={isSelected}
+                    onClick={() => void selectHobbyAndTier(hobby, store.activeTier)}
+                  >
+                    {hobby}
+                  </button>
+                );
+              })}
+            </div>
+
+            <form
+              className="custom-hobby-form"
+              onSubmit={handleCustomSubmit}
+              noValidate
+            >
+              <label htmlFor={customInputId} className="visually-hidden">
+                自定义爱好（1–20 字）
+              </label>
+              <div className="custom-input-row">
+                <input
+                  id={customInputId}
+                  name="customHobby"
+                  type="text"
+                  maxLength={20}
+                  value={customInput}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setCustomInput(next);
+                    if (customError) setCustomError(validateCustomHobby(next));
+                  }}
+                  onBlur={() => {
+                    if (customInput.length > 0) {
+                      setCustomTouched(true);
+                      setCustomError(validateCustomHobby(customInput));
+                    }
+                  }}
+                  placeholder="自定义爱好（1–20字）"
+                  aria-describedby={showCustomError ? customErrorId : undefined}
+                  aria-invalid={showCustomError ? "true" : undefined}
+                  enterKeyHint="go"
+                />
+                <button type="submit" className="secondary-btn">
+                  生成
+                </button>
+              </div>
+              {showCustomError && (
+                <p id={customErrorId} className="field-error" role="alert">
+                  {customError}
+                </p>
+              )}
+            </form>
           </div>
 
           {isLoadingPlan && (
             <div className="loading-banner" role="status">
               <progress aria-label="正在生成自定义爱好计划" />
-              <span>正在生成「{pendingPlanLabel}」练习计划，当前页面仍可正常查看与操作…</span>
+              <span>正在生成「{pendingPlanLabel}」练习计划，当前内容仍可操作</span>
             </div>
           )}
 
@@ -498,28 +503,30 @@ export function App() {
             />
           </div>
 
-          <div className="bento-col-insights">
-            <div className="insights-top-row">
-              <ProgressRing
-                percent={progressPercent}
-                checkedItemsCount={activePlan.checkedItemIds.length}
-                totalItemsCount={activePlan.plan.items.length}
-                doneTasksCount={activePlan.doneTaskIds.length}
-                totalTasksCount={totalTasksCount}
-              />
+          <section className="panel insights-frame" aria-label="进阶总览">
+            <ProgressRing
+              percent={progressPercent}
+              averageScore={averageScore}
+              checkedItemsCount={activePlan.checkedItemIds.length}
+              totalItemsCount={activePlan.plan.items.length}
+              doneTasksCount={activePlan.doneTaskIds.length}
+              totalTasksCount={totalTasksCount}
+            />
+
+            <div className="insights-bottom-row">
               <SkillRadar
                 hobby={activePlan.plan.hobby}
                 skills={activePlan.skills}
                 lastDeltas={activePlan.lastDeltas}
               />
-            </div>
 
-            <StageList
-              stages={activePlan.plan.stages}
-              doneTaskIds={activePlan.doneTaskIds}
-              onToggleTask={handleToggleTask}
-            />
-          </div>
+              <StageList
+                stages={activePlan.plan.stages}
+                doneTaskIds={activePlan.doneTaskIds}
+                onToggleTask={handleToggleTask}
+              />
+            </div>
+          </section>
         </main>
       </div>
     </div>

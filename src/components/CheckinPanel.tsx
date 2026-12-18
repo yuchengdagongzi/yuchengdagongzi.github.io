@@ -80,108 +80,128 @@ export function CheckinPanel({
   const showValidation = touched && validationError !== null;
 
   return (
-    <section className="panel checkin-panel" aria-labelledby="checkin-heading">
-      <div className="panel-header">
-        <h2 id="checkin-heading">今日打卡</h2>
-        <div className="streak-badge" aria-label={`连续打卡 ${streakDays} 天`}>
-          连续 <strong>{streakDays}</strong> 天
+    <div className="checkin-stack">
+      <section className="panel checkin-composer" aria-labelledby="checkin-heading">
+        <div className="panel-header">
+          <h2 id="checkin-heading">今日打卡</h2>
+          <div className="streak-badge" aria-label={`连续打卡 ${streakDays} 天`}>
+            连续 <strong>{streakDays}</strong> 天
+          </div>
         </div>
-      </div>
 
-      <div className="progress-summary-row">
-        <span>
-          装备已备 <strong>{checkedItemsCount}</strong>/{totalItemsCount}
-        </span>
-        <span aria-hidden="true">·</span>
-        <span>
-          练习已完成 <strong>{doneTasksCount}</strong>/{totalTasksCount}
-        </span>
-      </div>
+        <form className="checkin-form" onSubmit={handleSubmit} noValidate>
+          <div className="field-group">
+            <div className="label-row">
+              <label htmlFor={inputId}>{hobby}练习记录</label>
+              <span
+                className={`char-counter ${charCount > 200 ? "is-over" : ""}`}
+                aria-live="off"
+              >
+                {charCount}/200
+              </span>
+            </div>
+            <textarea
+              ref={inputRef}
+              id={inputId}
+              name="checkinMessage"
+              rows={3}
+              value={message}
+              onChange={(e) => {
+                const next = e.target.value;
+                setMessage(next);
+                if (validationError) {
+                  setValidationError(validate(next));
+                }
+              }}
+              onBlur={() => {
+                if (message.length > 0) {
+                  setTouched(true);
+                  setValidationError(validate(message));
+                }
+              }}
+              onKeyDown={handleKeyDown}
+              placeholder="例如：今天用三段注水冲了15g豆子，控水比昨天稳（1–200字）"
+              aria-describedby={showValidation ? errorId : undefined}
+              aria-invalid={showValidation ? "true" : undefined}
+              enterKeyHint="send"
+              required
+            />
+            {showValidation && (
+              <p id={errorId} className="field-error" role="alert">
+                {validationError}
+              </p>
+            )}
+          </div>
 
-      <form className="checkin-form" onSubmit={handleSubmit} noValidate>
-        <div className="field-group">
-          <div className="label-row">
-            <label htmlFor={inputId}>{hobby}练习记录</label>
-            <span
-              className={`char-counter ${charCount > 200 ? "is-over" : ""}`}
-              aria-live="off"
+          <div className="checkin-actions">
+            <button
+              type="submit"
+              className="primary-btn"
+              disabled={isSubmitting}
             >
-              {charCount}/200
-            </span>
+              {isSubmitting ? "结算中…" : "打卡"}
+            </button>
           </div>
-          <textarea
-            ref={inputRef}
-            id={inputId}
-            name="checkinMessage"
-            rows={3}
-            value={message}
-            onChange={(e) => {
-              const next = e.target.value;
-              setMessage(next);
-              if (validationError) {
-                setValidationError(validate(next));
-              }
-            }}
-            onBlur={() => {
-              if (message.length > 0) {
-                setTouched(true);
-                setValidationError(validate(message));
-              }
-            }}
-            onKeyDown={handleKeyDown}
-            placeholder="例如：今天用三段注水冲了15g豆子，控水比昨天稳（1–200字）"
-            aria-describedby={showValidation ? errorId : undefined}
-            aria-invalid={showValidation ? "true" : undefined}
-            enterKeyHint="send"
-            required
-          />
-          {showValidation && (
-            <p id={errorId} className="field-error" role="alert">
-              {validationError}
+        </form>
+
+        {errorMessage && (
+          <div className="error-banner" role="alert">
+            <p>{errorMessage}</p>
+            <button
+              type="button"
+              className="secondary-btn"
+              onClick={onRetryCheckin}
+              disabled={isSubmitting}
+            >
+              重试
+            </button>
+          </div>
+        )}
+      </section>
+
+      <section className="panel checkin-feedback-card" aria-label="打卡反馈" aria-live="polite">
+        {lastCheckin ? (
+          <>
+            <div className="panel-header">
+              <h2>评估反馈</h2>
+              <span className="source-tag">
+                {lastCheckin.source === "ai" ? "AI 评估" : "兜底计分"}
+              </span>
+            </div>
+
+            <div className="feedback-score-hero">
+              <strong className="feedback-score-big">+{lastCheckin.result.totalAdd} 分</strong>
+              <span className="feedback-message-quote">「{lastCheckin.message}」</span>
+            </div>
+
+            <p className="checkin-reason">{lastCheckin.result.reason}</p>
+
+            <div className="next-tip-box">
+              <span className="next-tip-label">下次建议</span>
+              <p className="next-tip-text">{lastCheckin.result.nextTip}</p>
+            </div>
+          </>
+        ) : (
+          <div className="feedback-empty">
+            <div className="panel-header">
+              <h2>评估反馈</h2>
+              <span className="source-tag">待打卡</span>
+            </div>
+            <div className="progress-summary-row">
+              <span>
+                装备已备 <strong>{checkedItemsCount}</strong>/{totalItemsCount}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                练习已完成 <strong>{doneTasksCount}</strong>/{totalTasksCount}
+              </span>
+            </div>
+            <p className="feedback-placeholder">
+              提交今日打卡后显示增量评分与下次建议
             </p>
-          )}
-        </div>
-
-        <div className="checkin-actions">
-          <button
-            type="submit"
-            className="primary-btn"
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? "结算中…" : "打卡"}
-          </button>
-        </div>
-      </form>
-
-      {errorMessage && (
-        <div className="error-banner" role="alert">
-          <p>{errorMessage}</p>
-          <button
-            type="button"
-            className="secondary-btn"
-            onClick={onRetryCheckin}
-            disabled={isSubmitting}
-          >
-            重试
-          </button>
-        </div>
-      )}
-
-      {lastCheckin && (
-        <div className="checkin-result" aria-live="polite">
-          <div className="checkin-result-header">
-            <span className="checkin-total">本次 +{lastCheckin.result.totalAdd} 分</span>
-            <span className="source-tag">
-              {lastCheckin.source === "ai" ? "AI 评估" : "兜底计分"}
-            </span>
           </div>
-          <p className="checkin-reason">{lastCheckin.result.reason}</p>
-          <div className="next-tip-box">
-            <span className="next-tip-label">下次建议</span>
-            <p className="next-tip-text">{lastCheckin.result.nextTip}</p>
-          </div>
-        </div>
-      )}
-    </section>
+        )}
+      </section>
+    </div>
   );
 }

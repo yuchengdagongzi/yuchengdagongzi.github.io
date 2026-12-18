@@ -6,9 +6,9 @@ interface SkillRadarProps {
   lastDeltas: Record<string, number>;
 }
 
-const CENTER_X = 160;
-const CENTER_Y = 150;
-const MAX_RADIUS = 92;
+const CENTER_X = 170;
+const CENTER_Y = 148;
+const MAX_RADIUS = 78;
 const RINGS = [25, 50, 75, 100];
 
 function polarPoint(index: number, total: number, value: number): [number, number] {
@@ -29,7 +29,7 @@ export function SkillRadar({ hobby, skills, lastDeltas }: SkillRadarProps) {
       : 0;
 
   return (
-    <section className="panel radar-panel" aria-labelledby="radar-heading">
+    <section className="glass-subcard radar-card" aria-labelledby="radar-heading">
       <div className="panel-header">
         <h2 id="radar-heading">技能雷达</h2>
         <div className="metric-pill" aria-label={`综合均分 ${averageScore}`}>
@@ -40,7 +40,7 @@ export function SkillRadar({ hobby, skills, lastDeltas }: SkillRadarProps) {
       <figure className="radar-figure">
         <svg
           className="radar-svg"
-          viewBox="0 0 320 300"
+          viewBox="0 0 340 296"
           role="img"
           aria-label={`${hobby}五维技能雷达图：${skills
             .map((s) => `${s.name}${s.score}分`)
@@ -61,9 +61,9 @@ export function SkillRadar({ hobby, skills, lastDeltas }: SkillRadarProps) {
 
           {skills.map((skill, idx) => {
             const [x2, y2] = polarPoint(idx, count, 100);
-            const [lx, ly] = polarPoint(idx, count, 122);
+            const [lx, ly] = polarPoint(idx, count, 126);
             const anchor =
-              Math.abs(lx - CENTER_X) < 12 ? "middle" : lx > CENTER_X ? "start" : "end";
+              Math.abs(lx - CENTER_X) < 14 ? "middle" : lx > CENTER_X ? "start" : "end";
             return (
               <g key={skill.name}>
                 <line
@@ -80,7 +80,7 @@ export function SkillRadar({ hobby, skills, lastDeltas }: SkillRadarProps) {
                   dominantBaseline="central"
                   className="radar-axis-label"
                 >
-                  {skill.name}
+                  {skill.name} {skill.score}
                 </text>
               </g>
             );
@@ -97,7 +97,7 @@ export function SkillRadar({ hobby, skills, lastDeltas }: SkillRadarProps) {
                 key={skill.name}
                 cx={px.toFixed(1)}
                 cy={py.toFixed(1)}
-                r="4.2"
+                r="4"
                 className="radar-point"
               />
             );

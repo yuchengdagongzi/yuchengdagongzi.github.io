@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="skyBase" x1="12%" y1="0%" x2="88%" y2="100%">
+      <stop offset="0%" stop-color="#4e6f96" />
+      <stop offset="28%" stop-color="#7fa4ca" />
+      <stop offset="56%" stop-color="#bdd5ec" />
+      <stop offset="80%" stop-color="#5d7ea6" />
+      <stop offset="100%" stop-color="#2b425e" />
+    </linearGradient>
+
+    <radialGradient id="sunGlow" cx="64%" cy="18%" r="55%">
+      <stop offset="0%" stop-color="#f5faff" stop-opacity="0.92" />
+      <stop offset="32%" stop-color="#d7ebff" stop-opacity="0.65" />
+      <stop offset="70%" stop-color="#96badf" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#4b6c94" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="sunBeam1" x1="72%" y1="0%" x2="22%" y2="90%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.52" />
+      <stop offset="45%" stop-color="#dff0ff" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#9ec3e8" stop-opacity="0" />
+    </linearGradient>
+
+    <linearGradient id="sunBeam2" x1="48%" y1="0%" x2="10%" y2="100%">
+      <stop offset="0%" stop-color="#eef7ff" stop-opacity="0.38" />
+      <stop offset="55%" stop-color="#c4dff6" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#6486ad" stop-opacity="0" />
+    </linearGradient>
+
+    <linearGradient id="ridgeFar" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#5a7ba3" />
+      <stop offset="100%" stop-color="#39577c" />
+    </linearGradient>
+
+    <linearGradient id="ridgeMid" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#3f5e84" />
+      <stop offset="100%" stop-color="#28405e" />
+    </linearGradient>
+
+    <linearGradient id="ridgeNear" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2d4666" />
+      <stop offset="100%" stop-color="#1b2d45" />
+    </linearGradient>
+
+    <linearGradient id="snowCrest" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#eef7ff" stop-opacity="0.72" />
+      <stop offset="60%" stop-color="#b4d0eb" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#6c90b8" stop-opacity="0" />
+    </linearGradient>
+
+    <filter id="softBlur" x="-15%" y="-15%" width="130%" height="130%">
+      <feGaussianBlur stdDeviation="24" />
+    </filter>
+
+    <filter id="pineBlur" x="-15%" y="-15%" width="130%" height="130%">
+      <feGaussianBlur stdDeviation="14" />
+    </filter>
+
+    <filter id="mistBlur" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="42" />
+    </filter>
+  </defs>
+
+  <rect width="1920" height="1080" fill="url(#skyBase)" />
+  <rect width="1920" height="1080" fill="url(#sunGlow)" />
+
+  <!-- Diagonal winter sunbeams -->
+  <polygon points="1080,-40 1640,-40 620,1120 180,1120" fill="url(#sunBeam1)" filter="url(#softBlur)" />
+  <polygon points="640,-40 960,-40 280,1120 -60,1120" fill="url(#sunBeam2)" filter="url(#softBlur)" />
+
+  <!-- Atmospheric frost clouds -->
+  <ellipse cx="420" cy="240" rx="460" ry="150" fill="#e9f4ff" opacity="0.45" filter="url(#mistBlur)" />
+  <ellipse cx="1420" cy="310" rx="540" ry="170" fill="#f3f9ff" opacity="0.48" filter="url(#mistBlur)" />
+  <ellipse cx="960" cy="520" rx="700" ry="140" fill="#d9ecff" opacity="0.32" filter="url(#mistBlur)" />
+
+  <!-- Distant snowy mountain ridges -->
+  <g filter="url(#softBlur)">
+    <path d="M-40,720 L260,575 L540,655 L860,520 L1180,625 L1510,505 L1960,645 L1960,1120 L-40,1120 Z" fill="url(#ridgeFar)" opacity="0.82" />
+    <path d="M260,575 L540,655 L420,670 L180,635 Z" fill="url(#snowCrest)" />
+    <path d="M860,520 L1180,625 L990,630 L760,580 Z" fill="url(#snowCrest)" />
+    <path d="M1510,505 L1960,645 L1710,655 L1400,565 Z" fill="url(#snowCrest)" />
+  </g>
+
+  <g filter="url(#pineBlur)">
+    <path d="M-40,805 L210,700 L480,775 L790,670 L1110,760 L1460,650 L1960,775 L1960,1120 L-40,1120 Z" fill="url(#ridgeMid)" opacity="0.88" />
+    <path d="M-40,910 L320,825 L680,895 L1060,810 L1440,885 L1960,800 L1960,1120 L-40,1120 Z" fill="url(#ridgeNear)" opacity="0.94" />
+  </g>
+
+  <!-- Softly blurred sunlit mist band over the valley -->
+  <ellipse cx="860" cy="790" rx="920" ry="120" fill="#d4e7f9" opacity="0.32" filter="url(#mistBlur)" />
+
+  <!-- Softly blurred pine branch silhouettes along top-left & upper-center -->
+  <g filter="url(#pineBlur)" fill="#1f344e">
+    <path d="M-40,-20 C120,45 240,125 360,235 C290,210 215,180 140,175 C210,225 275,280 320,340 C225,295 145,255 65,245 C115,305 160,360 190,420 C95,355 20,310 -40,290 Z" opacity="0.52" />
+    <path d="M220,-30 C340,35 450,115 545,210 C475,185 405,155 340,145 C405,195 450,255 485,310 C395,250 325,205 245,185 C280,235 315,285 335,335 C250,250 185,175 110,120 Z" opacity="0.38" />
+    <path d="M510,-30 C610,20 715,85 810,165 C740,140 675,115 615,105 C670,150 715,195 745,245 C665,195 605,155 535,130 C560,170 585,205 600,245 C520,175 455,105 385,55 Z" opacity="0.28" />
+    <path d="M1620,-30 C1520,35 1420,105 1330,195 C1405,165 1475,140 1540,130 C1485,175 1440,225 1410,275 C1495,220 1565,180 1645,165 C1610,210 1585,255 1565,305 C1660,235 1765,185 1960,155 L1960,-30 Z" opacity="0.36" />
+  </g>
+
+  <!-- Subtle snow-light highlights on pine tips -->
+  <g filter="url(#softBlur)" fill="#eef7ff">
+    <ellipse cx="290" cy="195" rx="95" ry="26" opacity="0.26" />
+    <ellipse cx="520" cy="145" rx="110" ry="24" opacity="0.24" />
+    <ellipse cx="1440" cy="180" rx="120" ry="28" opacity="0.22" />
+  </g>
+</svg>
