@@ -5,6 +5,7 @@ import type {
   HobbyRequest,
   PlanRequest,
 } from "./data/hobby-types.ts";
+import { isCheckinResult, isHobbyPlan, isRecord } from "./data/validation.ts";
 
 export function fetchHobby(
   request: PlanRequest,
@@ -31,16 +32,23 @@ export async function fetchHobby(
       throw new Error(`爱好服务暂不可用（${response.status}）`);
     }
 
-    const payload = await response.json();
-    if (
-      payload?.ok !== true ||
-      !["ai", "fallback"].includes(payload.source) ||
-      (request.mode === "plan" && !Array.isArray(payload.data?.stages)) ||
-      (request.mode === "checkin" && !Array.isArray(payload.data?.deltas))
-    ) {
-      throw new Error("爱好服务返回了无法识别的数据");
+    const payload: unknown = await response.json();
+    if (isRecord(payload) && payload.ok === true && (payload.source === "ai" || payload.source === "fallback")) {
+      const { source, data } = payload;
+      if (request.mode === "plan" && isHobbyPlan(data)
+        && data.hobby === request.hobby && data.budgetTier === request.budgetTier) {
+        return { ok: true, source, data };
+      }
+      if (request.mode === "checkin" && isCheckinResult(data)
+        && data.deltas.length === request.skills.length
+        && data.deltas.every(({ name, add }) => {
+          const skill = request.skills.find((item) => item.name === name);
+          return skill !== undefined && skill.score + add <= 100;
+        })) {
+        return { ok: true, source, data };
+      }
     }
-    return payload;
+    throw new Error("爱好服务返回了无法识别的数据");
   } catch (error) {
     if (timeout.aborted && !options?.signal?.aborted) {
       throw new Error("等待结果超时，请重试");
