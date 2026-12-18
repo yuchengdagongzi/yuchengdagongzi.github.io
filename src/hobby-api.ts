@@ -5,6 +5,8 @@ import type {
   HobbyRequest,
   PlanRequest,
 } from "./data/hobby-types.ts";
+import { fallbackCheckin, fallbackPlan } from "../api/_lib/fallback.ts";
+import { normalize } from "../api/_lib/_input.ts";
 import { isCheckinResult, isHobbyPlan, isRecord } from "./data/validation.ts";
 
 export function fetchHobby(
@@ -19,6 +21,14 @@ export async function fetchHobby(
   request: HobbyRequest,
   options?: { signal?: AbortSignal },
 ): Promise<HobbyPlanResponse | CheckinResponse> {
+  options?.signal?.throwIfAborted();
+  if (import.meta.env.MODE === "github-pages") {
+    const { input } = normalize(request);
+    return input.mode === "plan"
+      ? { ok: true, source: "fallback", data: fallbackPlan(input) }
+      : { ok: true, source: "fallback", data: fallbackCheckin(input) };
+  }
+
   const timeout = AbortSignal.timeout(12_000);
   const signal = options?.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
   try {
