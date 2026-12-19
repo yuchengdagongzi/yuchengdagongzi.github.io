@@ -171,5 +171,5 @@ if (result?.ok !== true || !["ai", "fallback"].includes(result.source)
 - Node.js 24 下运行 `npm ci` 和 `npm run dev`。本地 Vite 提供 `/api/hobby`，无 Key 时走规则。模型环境变量通过 `.env.example` 对照设置，只从服务端读取。
 - DeepSeek 官方地址使用 `deepseek-flash`，由官方别名跟随新版 Flash。每次请求显式发送 `thinking: { type: "disabled" }`。其他 OpenAI 兼容地址可通过 `AI_MODEL` 指定模型。
 - `npm run build` 生成 Vercel 前端产物。`npm run test:api` 测试接口和模拟上游；开发服务启动后可运行 `npm run test:api -- http://127.0.0.1:5173` 验证实际路由。
-- `npm run build:pages` 生成 GitHub Pages 使用的 `dist-pages/`。静态版在浏览器里运行同一套规则兜底，预算、打卡、收藏与导出无需服务器。
+- `npm run build:pages` 生成 GitHub Pages 使用的 `dist-pages/`。在 `mugidaisuki.ccwu.cc` 上，自定义爱好和打卡请求 `https://zhijie-mugidaisuki.vercel.app/api/hobby`。网络故障、9 秒超时或响应无效时切回浏览器内的规则。用户切换方案时会取消旧请求。其他域名下的静态副本默认使用本地规则。
 - 「导出成长记录」下载所有已打开方案的 TXT。「保存成长卡」把当前方案下载为 900 × 1350 PNG，包含爱好、预算区间、连续打卡天数、技能雷达图和已点亮装备。

@@ -13,6 +13,15 @@ import { withCheckinFeedback } from "./data/checkin.ts";
 import { configurePlan, isConfiguredHobbyPlan } from "./data/plan-config.ts";
 import { isCheckinFeedback, isHobbyPlan, isRecord } from "./data/validation.ts";
 
+function localResponse(request: HobbyRequest): HobbyPlanResponse | ConfiguredPlanResponse | CheckinResponse {
+  const { input } = normalize(request);
+  if (input.mode === "checkin") {
+    return { ok: true, source: "fallback", data: withCheckinFeedback(fallbackCheckin(input), input.skills, input.message) };
+  }
+  const plan = fallbackPlan(input);
+  return { ok: true, source: "fallback", data: input.range ? configurePlan(plan, input.range, input.settings) : plan };
+}
+
 export function fetchHobby(
   request: RangePlanRequest,
   options?: { signal?: AbortSignal },
@@ -30,19 +39,13 @@ export async function fetchHobby(
   options?: { signal?: AbortSignal },
 ): Promise<HobbyPlanResponse | ConfiguredPlanResponse | CheckinResponse> {
   options?.signal?.throwIfAborted();
-  if (import.meta.env.MODE === "github-pages") {
-    const { input } = normalize(request);
-    if (input.mode === "checkin") {
-      return { ok: true, source: "fallback", data: withCheckinFeedback(fallbackCheckin(input), input.skills, input.message) };
-    }
-    const plan = fallbackPlan(input);
-    return { ok: true, source: "fallback", data: input.range ? configurePlan(plan, input.range, input.settings) : plan };
-  }
-
-  const timeout = AbortSignal.timeout(12_000);
+  const pages = import.meta.env.MODE === "github-pages";
+  if (pages && location.hostname !== "mugidaisuki.ccwu.cc") return localResponse(request);
+  const endpoint = pages ? "https://zhijie-mugidaisuki.vercel.app/api/hobby" : "/api/hobby";
+  const timeout = AbortSignal.timeout(pages ? 9_000 : 12_000);
   const signal = options?.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
   try {
-    const response = await fetch("/api/hobby", {
+    const response = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(request),
@@ -74,7 +77,9 @@ export async function fetchHobby(
     }
     throw new Error("爱好服务返回了无法识别的数据");
   } catch (error) {
-    if (timeout.aborted && !options?.signal?.aborted) {
+    options?.signal?.throwIfAborted();
+    if (pages) return localResponse(request);
+    if (timeout.aborted) {
       throw new Error("等待结果超时，请重试");
     }
     throw error;
