@@ -1,25 +1,28 @@
 import type {
   BudgetTier,
+  CheckinFeedback,
   CheckinResult,
+  ConfiguredHobbyPlan,
   HobbyPlan,
   Skill,
 } from "../data/hobby-types.ts";
 import { getPreset } from "../data/presets.ts";
-import { areSkills, isBudgetTier, isCheckinResult, isHobbyPlan, isInteger, isRecord } from "../data/validation.ts";
+import { configurePlan, isConfiguredHobbyPlan, stageForTasks } from "../data/plan-config.ts";
+import { areSkills, isBudgetTier, isCheckinFeedback, isCheckinResult, isHobbyPlan, isInteger, isRecord } from "../data/validation.ts";
 
 export type PlanSource = "preset" | "ai" | "fallback";
 
 export interface CheckinRecord {
-  result: CheckinResult;
+  result: CheckinResult & Partial<CheckinFeedback>;
   source: "ai" | "fallback";
   message: string;
+  tags: string[];
   timestamp: string;
 }
 
 export interface PlanState {
-  plan: HobbyPlan;
+  plan: ConfiguredHobbyPlan;
   source: PlanSource;
-  checkedItemIds: string[];
   doneTaskIds: string[];
   skills: Skill[];
   streakDays: number;
@@ -35,6 +38,7 @@ interface PersistedStore {
   activeTier: BudgetTier;
   customHobbies: string[];
   favoriteKeys: string[];
+  lastPlanKeys: Record<string, string>;
   plans: Record<string, PlanState>;
 }
 
@@ -47,8 +51,6 @@ export const PRESET_HOBBIES = [
   "电吉他",
   "调酒",
 ] as const;
-
-export const BUDGET_TIERS: BudgetTier[] = [200, 800, 2000];
 
 export function getPlanKey(hobby: string, tier: BudgetTier): string {
   return `${hobby}::${tier}`;
@@ -92,9 +94,8 @@ export function currentStreak(
 
 export function createPlanState(plan: HobbyPlan, source: PlanSource): PlanState {
   return {
-    plan: structuredClone(plan),
+    plan: structuredClone(isConfiguredHobbyPlan(plan) ? plan : configurePlan(plan)),
     source,
-    checkedItemIds: [],
     doneTaskIds: [],
     skills: plan.skills.map((s) => ({ name: s.name, score: s.score })),
     streakDays: 0,
@@ -110,19 +111,27 @@ function knownIds(value: unknown, known: string[]): string[] {
   return known.filter((id) => value.includes(id));
 }
 
-function isCheckinRecord(value: unknown): value is CheckinRecord {
-  return isRecord(value) && isCheckinResult(value.result)
-    && (value.source === "ai" || value.source === "fallback")
-    && typeof value.message === "string" && typeof value.timestamp === "string"
-    && Number.isFinite(Date.parse(value.timestamp));
+function readCheckinRecord(value: unknown): CheckinRecord | undefined {
+  if (!isRecord(value) || !isCheckinResult(value.result)
+    || (value.source !== "ai" && value.source !== "fallback")
+    || typeof value.message !== "string" || typeof value.timestamp !== "string"
+    || !Number.isFinite(Date.parse(value.timestamp))) return undefined;
+  const { result, source, message, timestamp } = value;
+  const tags = Array.isArray(value.tags)
+    ? value.tags.filter((tag): tag is string => typeof tag === "string" && [...tag].length <= 20).slice(0, 6)
+    : [];
+  const { deltas, totalAdd, reason, nextTip } = result;
+  return { result: isCheckinFeedback(result) ? result : { deltas, totalAdd, reason, nextTip }, source, message, timestamp, tags };
 }
 
 function readPlanState(value: unknown): PlanState | undefined {
   if (!isRecord(value) || !isHobbyPlan(value.plan)) return undefined;
   const { plan, source, skills, lastCheckin, lastDeltas } = value;
-  const progress = createPlanState(plan, source === "ai" || source === "preset" ? source : "fallback");
-  progress.checkedItemIds = knownIds(value.checkedItemIds, plan.items.map(({ id }) => id));
+  const legacyChecked = knownIds(value.checkedItemIds, plan.items.map(({ id }) => id));
+  const configured = isConfiguredHobbyPlan(plan) ? plan : configurePlan(plan, undefined, undefined, legacyChecked);
+  const progress = createPlanState(configured, source === "ai" || source === "preset" ? source : "fallback");
   progress.doneTaskIds = knownIds(value.doneTaskIds, plan.stages.flatMap(({ tasks }) => tasks.map(({ id }) => id)));
+  progress.plan.currentStage = stageForTasks(plan.stages, progress.doneTaskIds);
   if (areSkills(skills) && skills.every(({ name }, index) => name === plan.skills[index].name)) {
     progress.skills = skills;
   }
@@ -131,12 +140,14 @@ function readPlanState(value: unknown): PlanState | undefined {
     progress.lastCheckinDate = value.lastCheckinDate;
     progress.streakDays = value.streakDays;
   }
-  progress.checkins = Array.isArray(value.checkins) ? value.checkins.filter(isCheckinRecord) : [];
+  progress.checkins = Array.isArray(value.checkins)
+    ? value.checkins.map(readCheckinRecord).filter((entry) => entry !== undefined) : [];
+  const latest = readCheckinRecord(lastCheckin);
   // V1.0 only saved the latest entry. Preserve that entry in the new history.
-  if (isCheckinRecord(lastCheckin) && !progress.checkins.some(
-    (entry) => entry.timestamp === lastCheckin.timestamp && entry.message === lastCheckin.message,
-  )) progress.checkins.push(lastCheckin);
-  progress.lastCheckin = isCheckinRecord(lastCheckin) ? lastCheckin : (progress.checkins.at(-1) ?? null);
+  if (latest && !progress.checkins.some(
+    (entry) => entry.timestamp === latest.timestamp && entry.message === latest.message,
+  )) progress.checkins.push(latest);
+  progress.lastCheckin = latest ?? progress.checkins.at(-1) ?? null;
   if (isRecord(lastDeltas)) {
     progress.lastDeltas = Object.fromEntries(progress.skills.flatMap(({ name }) => {
       const add = lastDeltas[name];
@@ -156,6 +167,7 @@ export function loadStore(): PersistedStore {
     activeTier: fallbackTier,
     customHobbies: [],
     favoriteKeys: [],
+    lastPlanKeys: { [fallbackHobby]: getPlanKey(fallbackHobby, fallbackTier) },
     plans: {
       [getPlanKey(fallbackHobby, fallbackTier)]: createPlanState(initialPreset, "preset"),
     },
@@ -189,6 +201,13 @@ export function loadStore(): PersistedStore {
       }
     }
 
+    const remembered = isRecord(parsed.lastPlanKeys)
+      ? Object.entries(parsed.lastPlanKeys).filter(([hobby, key]) => typeof key === "string" && plans[key]?.plan?.hobby === hobby)
+      : [];
+    const lastPlanKeys = Object.fromEntries([
+      ...Object.entries(plans).map(([key, state]) => [state.plan.hobby, key]),
+      ...remembered,
+    ]);
     return {
       version: 1,
       activeHobby,
@@ -200,6 +219,7 @@ export function loadStore(): PersistedStore {
           (key): key is string => typeof key === "string" && Object.hasOwn(plans, key),
         ))]
         : [],
+      lastPlanKeys: { ...lastPlanKeys, [activeHobby]: getPlanKey(activeHobby, activeTier) },
       plans,
     };
   } catch {
@@ -217,20 +237,17 @@ export function saveStore(store: PersistedStore): void {
 
 export function applyCheckinToPlanState(
   state: PlanState,
-  result: CheckinResult,
+  result: CheckinFeedback,
   source: "ai" | "fallback",
   message: string,
+  tags: string[],
   nextStreakDays: number,
   today: string = getLocalDateKey(),
 ): PlanState {
   const deltaMap = Object.fromEntries(result.deltas.map(({ name, add }) => [name, add]));
 
-  const updatedSkills = state.skills.map((skill) => {
-    const add = deltaMap[skill.name] ?? 0;
-    const nextScore = Math.min(100, Math.max(0, skill.score + add));
-    return { name: skill.name, score: nextScore };
-  });
-  const checkin = { result, source, message, timestamp: new Date().toISOString() };
+  const updatedSkills = state.skills.map(({ name }) => ({ name, score: result.radarAfter[name] }));
+  const checkin = { result, source, message, tags, timestamp: new Date().toISOString() };
 
   return {
     ...state,

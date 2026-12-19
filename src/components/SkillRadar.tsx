@@ -1,4 +1,5 @@
 import type { Skill } from "../data/hobby-types.ts";
+import { radarPoint } from "../lib/radar.ts";
 
 interface SkillRadarProps {
   hobby: string;
@@ -12,9 +13,7 @@ const MAX_RADIUS = 78;
 const RINGS = [25, 50, 75, 100];
 
 function polarPoint(index: number, total: number, value: number): [number, number] {
-  const angle = -Math.PI / 2 + (index * 2 * Math.PI) / total;
-  const r = (Math.max(0, Math.min(100, value)) / 100) * MAX_RADIUS;
-  return [CENTER_X + r * Math.cos(angle), CENTER_Y + r * Math.sin(angle)];
+  return radarPoint(index, total, value, CENTER_X, CENTER_Y, MAX_RADIUS);
 }
 
 export function SkillRadar({ hobby, skills, lastDeltas }: SkillRadarProps) {

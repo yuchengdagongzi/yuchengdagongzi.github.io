@@ -73,8 +73,8 @@ const practiceVerb = /练|做|冲|拍|弹|录|调整|量取|拉伸|称|对比|�
 const practiceDetail = /[0-9一二两三四五六七八九十]+\s*(?:克|毫升|组|次|分钟|秒|张|段|遍|杯|拍|g\b|ml\b|bpm\b)/i;
 const negatedPractice = /没(?:有)?练|未练|没(?:有)?做|没(?:有)?完成|没有打卡|只想|下次再练/;
 
-export function fallbackCheckin({ hobby, message, streakDays, skills }: CheckinRequest): CheckinResult {
-  const searchable = message.toLowerCase();
+export function fallbackCheckin({ hobby, message, streakDays, skills, tags = [] }: CheckinRequest): CheckinResult {
+  const searchable = [message, ...tags].join(" ").toLowerCase();
   const deltas = skills.map(({ name }) => ({ name, add: 0 }));
   const matched = skills.flatMap(({ name }, index) => {
     const terms = [name, ...(skillKeywords.get(name) ?? [])];

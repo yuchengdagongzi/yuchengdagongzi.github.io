@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { performance } from "node:perf_hooks";
 import hobbyApi from "../api/hobby.ts";
 import { HOBBY_PRESETS } from "../src/data/presets.ts";
+import { isConfiguredHobbyPlan, switchToBudgetOptions, totalEquipmentCost } from "../src/data/plan-config.ts";
 
 const plan = { mode: "plan", hobby: "手冲咖啡", budgetTier: 800 };
 const checkin = {
@@ -76,6 +77,11 @@ function assertCheckin(data, skills) {
     assert.ok(Number.isInteger(add) && add >= 0 && add <= 12 && skills[index].score + add <= 100);
   }
   assert.equal(data.totalAdd, data.deltas.reduce((total, { add }) => total + add, 0));
+  assert.equal(data.scoreDelta, data.totalAdd);
+  assert.deepEqual(data.radarAfter, Object.fromEntries(skills.map(({ name, score }, index) => [name, score + data.deltas[index].add])));
+  textLength(data.highlight, 60);
+  textLength(data.issue, 60);
+  assert.equal(data.nextSingleAction, data.nextTip);
   textLength(data.reason, 120);
   textLength(data.nextTip, 22);
 }
@@ -96,10 +102,12 @@ assert.equal(await preflight.text(), "");
 
 if (target) {
   assertPlan(await post(plan), plan.hobby, plan.budgetTier);
+  assert.ok(isConfiguredHobbyPlan(await post({ mode: "plan", hobby: plan.hobby, minBudget: 250, maxBudget: 720 })));
   assertCheckin(await post(checkin), checkin.skills);
   console.log("目标服务的 OPTIONS、plan 和 checkin 均通过。");
 } else {
   await testLocally();
+  await testOfficialFlash();
 }
 
 async function testLocally() {
@@ -117,6 +125,31 @@ async function testLocally() {
   assertPlan(await post('{"mode":', "fallback"), plan.hobby, 800);
   assertPlan(await post("x".repeat(66_000), "fallback"), plan.hobby, 800);
   assertPlan(await post({ ...plan, hobby: "陶".repeat(21) }, "fallback"), plan.hobby, 800);
+  const range = { minBudget: 120, maxBudget: 640 };
+  const rangeRequest = { mode: "plan", hobby: plan.hobby, ...range };
+  const configuredPlan = await post(rangeRequest, "fallback");
+  assert.ok(isConfiguredHobbyPlan(configuredPlan));
+  assert.equal(configuredPlan.minBudget, 120);
+  assert.equal(configuredPlan.maxBudget, 640);
+  assert.equal(configuredPlan.currentStage, 1);
+  const [first, second] = configuredPlan.items;
+  const savedPlan = await post({ ...rangeRequest, config: {
+    ...range, expandedItemIds: [first.id, "unknown"], equipment: {
+      [first.id]: { status: "owned_already", selectedTier: "pro" },
+      [second.id]: { status: "bought", selectedTier: "recommended" },
+    },
+  } }, "fallback");
+  assert.ok(isConfiguredHobbyPlan(savedPlan));
+  assert.deepEqual(savedPlan.expandedItemIds, [first.id]);
+  assert.equal(savedPlan.items[0].status, "owned_already");
+  assert.equal(savedPlan.items[0].selectedTier, "pro");
+  assert.equal(totalEquipmentCost(configuredPlan.items) - totalEquipmentCost(savedPlan.items), first.price);
+  const adjustedItems = switchToBudgetOptions(savedPlan.items, 200);
+  assert.deepEqual(adjustedItems.slice(0, 2), savedPlan.items.slice(0, 2));
+  assert.ok(totalEquipmentCost(adjustedItems) < totalEquipmentCost(savedPlan.items));
+  const normalizedRange = await post({ ...rangeRequest, minBudget: 500, maxBudget: 200 }, "fallback");
+  assert.equal(normalizedRange.minBudget, 200);
+  assert.equal(normalizedRange.maxBudget, 200);
 
   const localCheckin = await post(checkin, "fallback");
   assertCheckin(localCheckin, checkin.skills);
@@ -144,6 +177,7 @@ async function testLocally() {
   const modelCheckin = {
     deltas: [{ name: "研磨", add: 0 }, { name: "控水", add: 6 }],
     totalAdd: 999, reason: "完成注水练习(+6)", nextTip: "明天练一次匀速注水",
+    highlight: "记下了注水步骤", issue: "缺少水流速度记录",
   };
   const fence = String.fromCharCode(96).repeat(3);
   let upstream = { content: `${fence}json\n${JSON.stringify(modelPlan)}\n${fence}` };
@@ -174,6 +208,8 @@ async function testLocally() {
     const ai = await post(checkin, "ai");
     assertCheckin(ai, checkin.skills);
     assert.equal(ai.totalAdd, 6);
+    assert.equal(ai.highlight, modelCheckin.highlight);
+    assert.equal(ai.issue, modelCheckin.issue);
     const { url, auth, body } = seen[0];
     assert.equal(url, "/v1/chat/completions");
     assert.equal(auth, "Bearer mock-key");
@@ -214,5 +250,31 @@ async function testLocally() {
     await new Promise((resolve, reject) => {
       server.close((error) => error ? reject(error) : resolve());
     });
+  }
+}
+
+async function testOfficialFlash() {
+  const originalFetch = globalThis.fetch;
+  const seen = [];
+  process.env.AI_API_KEY = "mock-key";
+  process.env.AI_BASE_URL = "https://api.deepseek.com/v1";
+  process.env.AI_MODEL = "deepseek-chat";
+  globalThis.fetch = async (url, init) => {
+    seen.push({ url: String(url), body: JSON.parse(init.body) });
+    return Response.json({ choices: [{ message: { content: "{}" } }] });
+  };
+  try {
+    await post(plan, "fallback");
+    await post(checkin, "fallback");
+    assert.equal(seen.length, 2);
+    for (const { url, body } of seen) {
+      assert.equal(url, "https://api.deepseek.com/v1/chat/completions");
+      assert.equal(body.model, "deepseek-flash");
+      assert.deepEqual(body.thinking, { type: "disabled" });
+      assert.deepEqual(body.response_format, { type: "json_object" });
+    }
+    console.log("DeepSeek 官方 Flash、关闭深度思考和 JSON 输出参数通过。");
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 }

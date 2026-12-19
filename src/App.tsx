@@ -1,15 +1,17 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { BudgetControl } from "./components/BudgetControl.tsx";
 import { CheckinPanel } from "./components/CheckinPanel.tsx";
 import { GearList } from "./components/GearList.tsx";
 import { ProgressRing } from "./components/ProgressRing.tsx";
 import { SkillRadar } from "./components/SkillRadar.tsx";
 import { StageList } from "./components/StageList.tsx";
-import type { BudgetTier } from "./data/hobby-types.ts";
+import type { BudgetRange, BudgetTier, EquipmentItem } from "./data/hobby-types.ts";
+import { checkinTagsFor } from "./data/checkin.ts";
+import { configurePlan, selectEquipmentTier, stageForTasks, switchToBudgetOptions, tierForBudget, totalEquipmentCost } from "./data/plan-config.ts";
 import { getPreset } from "./data/presets.ts";
 import { fetchHobby } from "./hobby-api.ts";
-import { downloadProgress } from "./lib/export-progress.ts";
+import { downloadGrowthCard, downloadProgress } from "./lib/export-progress.ts";
 import {
-  BUDGET_TIERS,
   PRESET_HOBBIES,
   applyCheckinToPlanState,
   computeNextStreak,
@@ -44,13 +46,14 @@ export function App() {
   const [planError, setPlanError] = useState<string | null>(null);
   const [failedPlanTarget, setFailedPlanTarget] = useState<{
     hobby: string;
-    tier: BudgetTier;
+    range: BudgetRange;
   } | null>(null);
 
   const [isSubmittingCheckin, setIsSubmittingCheckin] = useState(false);
   const [checkinError, setCheckinError] = useState<string | null>(null);
   const [canRetryCheckin, setCanRetryCheckin] = useState(false);
   const [checkinDrafts, setCheckinDrafts] = useState<Record<string, string>>({});
+  const [exportError, setExportError] = useState(false);
 
   const customInputId = useId();
   const customErrorId = useId();
@@ -59,6 +62,10 @@ export function App() {
   const activePlan: PlanState =
     store.plans[activeKey] ??
     createPlanState(getPreset("手冲咖啡", 800)!, "preset");
+  const plan = activePlan.plan;
+  const checkedItemsCount = plan.items.filter((item) => item.status !== "todo").length;
+  const equipmentTotal = totalEquipmentCost(plan.items);
+  const streakDays = currentStreak(activePlan.streakDays, activePlan.lastCheckinDate);
 
   const currentActiveKeyRef = useRef(activeKey);
   currentActiveKeyRef.current = activeKey;
@@ -103,8 +110,9 @@ export function App() {
     setCanRetryCheckin(false);
   }
 
-  async function selectHobbyAndTier(hobby: string, tier: BudgetTier) {
-    const targetKey = getPlanKey(hobby, tier);
+  async function selectHobby(hobby: string, range: BudgetRange = plan, savedKey?: string) {
+    const tier = tierForBudget(range.maxBudget);
+    const targetKey = savedKey ?? (Object.hasOwn(store.lastPlanKeys, hobby) ? store.lastPlanKeys[hobby] : getPlanKey(hobby, tier));
     if (targetKey === activeKey && !isLoadingPlan) {
       return true;
     }
@@ -123,7 +131,8 @@ export function App() {
       setStore((prev) => ({
         ...prev,
         activeHobby: hobby,
-        activeTier: tier,
+        activeTier: existing.plan.budgetTier,
+        lastPlanKeys: { ...prev.lastPlanKeys, [hobby]: targetKey },
       }));
       return true;
     }
@@ -140,9 +149,10 @@ export function App() {
         ...prev,
         activeHobby: hobby,
         activeTier: tier,
+        lastPlanKeys: { ...prev.lastPlanKeys, [hobby]: targetKey },
         plans: {
           ...prev.plans,
-          [targetKey]: createPlanState(preset, "preset"),
+          [targetKey]: createPlanState(configurePlan(preset, range), "preset"),
         },
       }));
       return true;
@@ -154,11 +164,11 @@ export function App() {
     planAbortRef.current = controller;
 
     setIsLoadingPlan(true);
-    setPendingPlanLabel(`${hobby} · ¥${tier}`);
+    setPendingPlanLabel(`${hobby} · ¥${range.minBudget}–${range.maxBudget}`);
 
     try {
       const response = await fetchHobby(
-        { mode: "plan", hobby, budgetTier: tier },
+        { mode: "plan", hobby, minBudget: range.minBudget, maxBudget: range.maxBudget },
         { signal: controller.signal },
       );
       if (seq !== planRequestSeqRef.current) return false;
@@ -175,6 +185,7 @@ export function App() {
           ...prev,
           activeHobby: hobby,
           activeTier: tier,
+          lastPlanKeys: { ...prev.lastPlanKeys, [hobby]: targetKey },
           customHobbies: nextCustomHobbies,
           plans: {
             ...prev.plans,
@@ -191,7 +202,7 @@ export function App() {
       if (controller.signal.aborted || seq !== planRequestSeqRef.current) return false;
       setIsLoadingPlan(false);
       setPendingPlanLabel(null);
-      setFailedPlanTarget({ hobby, tier });
+      setFailedPlanTarget({ hobby, range: { minBudget: range.minBudget, maxBudget: range.maxBudget } });
       setPlanError(
         err instanceof Error
           ? `${err.message}，已保留当前计划。`
@@ -210,8 +221,8 @@ export function App() {
     return null;
   }
 
-  async function submitCustomHobby(hobby: string, tier: BudgetTier) {
-    if (await selectHobbyAndTier(hobby, tier)) {
+  async function submitCustomHobby(hobby: string, range: BudgetRange = plan) {
+    if (await selectHobby(hobby, range)) {
       setCustomInput((current) => current.trim() === hobby ? "" : current);
     }
   }
@@ -227,49 +238,47 @@ export function App() {
     setCustomError(null);
     const trimmed = customInput.trim();
     setCustomTouched(false);
-    void submitCustomHobby(trimmed, store.activeTier);
+    void submitCustomHobby(trimmed);
   }
 
-  function handleToggleItem(itemId: string) {
+  function updateActivePlan(update: (current: PlanState) => PlanState) {
     setStore((prev) => {
-      const key = getPlanKey(prev.activeHobby, prev.activeTier);
-      const current = prev.plans[key];
+      const current = prev.plans[activeKey];
       if (!current) return prev;
-      const exists = current.checkedItemIds.includes(itemId);
-      const checkedItemIds = exists
-        ? current.checkedItemIds.filter((id) => id !== itemId)
-        : [...current.checkedItemIds, itemId];
-      return {
-        ...prev,
-        plans: {
-          ...prev.plans,
-          [key]: { ...current, checkedItemIds },
-        },
-      };
+      return { ...prev, plans: { ...prev.plans, [activeKey]: update(current) } };
+    });
+  }
+
+  function updateEquipment(itemId: string, update: (item: EquipmentItem) => EquipmentItem) {
+    updateActivePlan((current) => ({
+      ...current,
+      plan: { ...current.plan, items: current.plan.items.map((item) => item.id === itemId ? update(item) : item) },
+    }));
+  }
+
+  function toggleEquipmentDetails(itemId: string) {
+    updateActivePlan((current) => {
+      const { expandedItemIds } = current.plan;
+      const next = expandedItemIds.includes(itemId) ? expandedItemIds.filter((id) => id !== itemId) : [...expandedItemIds, itemId];
+      return { ...current, plan: { ...current.plan, expandedItemIds: next } };
     });
   }
 
   function handleToggleTask(taskId: string) {
-    setStore((prev) => {
-      const key = getPlanKey(prev.activeHobby, prev.activeTier);
-      const current = prev.plans[key];
-      if (!current) return prev;
+    updateActivePlan((current) => {
       const exists = current.doneTaskIds.includes(taskId);
       const doneTaskIds = exists
         ? current.doneTaskIds.filter((id) => id !== taskId)
         : [...current.doneTaskIds, taskId];
       return {
-        ...prev,
-        plans: {
-          ...prev.plans,
-          [key]: { ...current, doneTaskIds },
-        },
+        ...current, doneTaskIds,
+        plan: { ...current.plan, currentStage: stageForTasks(current.plan.stages, doneTaskIds) },
       };
     });
   }
 
-  async function handleSubmitCheckin(message: string) {
-    if (checkinAbortRef.current) return;
+  async function handleSubmitCheckin(message: string, tags: string[]) {
+    if (checkinAbortRef.current) return false;
 
     const targetKey = activeKey;
     const planSnapshot = activePlan;
@@ -278,7 +287,7 @@ export function App() {
     if (alreadyCheckedIn && planSnapshot.lastCheckin?.message === message) {
       setCanRetryCheckin(false);
       setCheckinError("这条练习已打卡。写一条新的练习记录再提交。");
-      return;
+      return false;
     }
     const nextStreak = computeNextStreak(
       planSnapshot.streakDays,
@@ -299,8 +308,9 @@ export function App() {
           mode: "checkin",
           hobby: planSnapshot.plan.hobby,
           message,
+          tags,
           streakDays: alreadyCheckedIn ? 0 : nextStreak,
-          completedItemsCount: planSnapshot.checkedItemIds.length,
+          completedItemsCount: checkedItemsCount,
           completedTasksCount: planSnapshot.doneTaskIds.length,
           skills: planSnapshot.skills,
         },
@@ -308,7 +318,7 @@ export function App() {
       );
 
       if (controller.signal.aborted || currentActiveKeyRef.current !== targetKey) {
-        return;
+        return false;
       }
 
       setStore((prev) => {
@@ -319,6 +329,7 @@ export function App() {
           response.data,
           response.source,
           message,
+          tags,
           nextStreak,
           today,
         );
@@ -339,9 +350,10 @@ export function App() {
         delete next[targetKey];
         return next;
       });
+      return true;
     } catch (err) {
       if (controller.signal.aborted || currentActiveKeyRef.current !== targetKey) {
-        return;
+        return false;
       }
       setIsSubmittingCheckin(false);
       setCanRetryCheckin(true);
@@ -350,6 +362,7 @@ export function App() {
           ? `${err.message}，当前分数与进度已保留。`
           : "打卡提交失败，请检查网络后重试。",
       );
+      return false;
     } finally {
       if (checkinAbortRef.current === controller) checkinAbortRef.current = null;
     }
@@ -361,7 +374,7 @@ export function App() {
   );
   const totalCheckables = activePlan.plan.items.length + totalTasksCount;
   const completedCheckables =
-    activePlan.checkedItemIds.length + activePlan.doneTaskIds.length;
+    checkedItemsCount + activePlan.doneTaskIds.length;
   const progressPercent =
     totalCheckables > 0 ? (completedCheckables / totalCheckables) * 100 : 0;
 
@@ -391,33 +404,8 @@ export function App() {
             </div>
 
             <div className="header-right">
-              <fieldset className="budget-fieldset">
-                <legend className="visually-hidden">预算档位</legend>
-                <div className="budget-radios">
-                  {BUDGET_TIERS.map((tier) => {
-                    const checked = store.activeTier === tier;
-                    return (
-                      <label
-                        key={tier}
-                        className={`budget-pill ${checked ? "is-active" : ""}`}
-                      >
-                        <input
-                          type="radio"
-                          name="budgetTier"
-                          value={tier}
-                          checked={checked}
-                          onChange={() => void selectHobbyAndTier(store.activeHobby, tier)}
-                          className="visually-hidden"
-                        />
-                        <span>¥{tier}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </fieldset>
-
               <span className="active-plan-pill">
-                {activePlan.plan.hobby} · ¥{activePlan.plan.budgetTier}
+                {plan.hobby} · ¥{plan.minBudget}–{plan.maxBudget}
               </span>
               <span className="source-tag">{SOURCE_LABEL[activePlan.source]}</span>
             </div>
@@ -433,7 +421,7 @@ export function App() {
                     type="button"
                     className={`pill-btn ${isSelected ? "is-active" : ""}`}
                     aria-pressed={isSelected}
-                    onClick={() => void selectHobbyAndTier(hobby, store.activeTier)}
+                    onClick={() => void selectHobby(hobby)}
                   >
                     {hobby}
                   </button>
@@ -483,6 +471,12 @@ export function App() {
             </form>
           </div>
 
+          <BudgetControl key={activeKey} range={plan} total={equipmentTotal}
+            onChange={(range) => updateActivePlan((current) => ({
+              ...current, plan: { ...current.plan, ...range },
+            }))}
+          />
+
           <div className="plan-library">
             <div className="plan-library-actions">
               <button
@@ -501,23 +495,31 @@ export function App() {
               >
                 导出成长记录
               </button>
+              <button type="button" className="secondary-btn"
+                onClick={() => {
+                  setExportError(false);
+                  void downloadGrowthCard(activePlan).catch(() => setExportError(true));
+                }}>
+                保存成长卡
+              </button>
               <a className="mobile-checkin-link" href="#today-checkin">去今日打卡</a>
             </div>
+            {exportError && <p className="field-error" role="alert">成长卡生成失败，可以重试或导出文字记录。</p>}
             {store.favoriteKeys.length > 0 && (
               <div className="favorite-plans">
                 <h2>我的收藏</h2>
                 <ul aria-label="已收藏方案">
                   {store.favoriteKeys.map((key) => {
-                    const { hobby, budgetTier } = store.plans[key].plan;
+                    const { hobby, minBudget, maxBudget } = store.plans[key].plan;
                     return (
                       <li key={key}>
                         <button
                           type="button"
                           className="pill-btn"
                           aria-pressed={key === activeKey}
-                          onClick={() => void selectHobbyAndTier(hobby, budgetTier)}
+                          onClick={() => void selectHobby(hobby, plan, key)}
                         >
-                          {hobby} · ¥{budgetTier}
+                          {hobby} · ¥{minBudget}–{maxBudget}
                         </button>
                       </li>
                     );
@@ -544,7 +546,7 @@ export function App() {
                   onClick={() =>
                     void submitCustomHobby(
                       failedPlanTarget.hobby,
-                      failedPlanTarget.tier,
+                      failedPlanTarget.range,
                     )
                   }
                 >
@@ -556,12 +558,15 @@ export function App() {
         </header>
 
         <main id="main-content" tabIndex={-1} className="bento-grid">
-          <div className="bento-col-gear">
+          <div key={activeKey} className="bento-col-gear">
             <GearList
-              items={activePlan.plan.items}
-              budgetTier={activePlan.plan.budgetTier}
-              checkedItemIds={activePlan.checkedItemIds}
-              onToggleItem={handleToggleItem}
+              plan={plan} total={equipmentTotal} onToggleExpanded={toggleEquipmentDetails}
+              onStatusChange={(id, status) => updateEquipment(id, (item) => ({ ...item, status }))}
+              onTierChange={(id, tier) => updateEquipment(id, (item) => selectEquipmentTier(item, tier))}
+              onUseBudgetOptions={() => updateActivePlan((current) => ({
+                ...current,
+                plan: { ...current.plan, items: switchToBudgetOptions(current.plan.items, current.plan.maxBudget) },
+              }))}
             />
           </div>
 
@@ -574,15 +579,17 @@ export function App() {
                 ...drafts,
                 [activeKey]: message,
               }))}
-              streakDays={currentStreak(activePlan.streakDays, activePlan.lastCheckinDate)}
-              checkedItemsCount={activePlan.checkedItemIds.length}
+              streakDays={streakDays}
+              checkedItemsCount={checkedItemsCount}
               totalItemsCount={activePlan.plan.items.length}
               doneTasksCount={activePlan.doneTaskIds.length}
               totalTasksCount={totalTasksCount}
               isSubmitting={isSubmittingCheckin}
               errorMessage={checkinError}
               lastCheckin={activePlan.lastCheckin}
-              onSubmitCheckin={(msg) => void handleSubmitCheckin(msg)}
+              history={activePlan.checkins}
+              shortcutTags={checkinTagsFor(plan.hobby, plan.skills)}
+              onSubmitCheckin={(message, tags) => handleSubmitCheckin(message, tags)}
               canRetry={canRetryCheckin}
             />
           </div>
@@ -591,7 +598,7 @@ export function App() {
             <ProgressRing
               percent={progressPercent}
               averageScore={averageScore}
-              checkedItemsCount={activePlan.checkedItemIds.length}
+              checkedItemsCount={checkedItemsCount}
               totalItemsCount={activePlan.plan.items.length}
               doneTasksCount={activePlan.doneTaskIds.length}
               totalTasksCount={totalTasksCount}
@@ -605,7 +612,9 @@ export function App() {
               />
 
               <StageList
+                key={activeKey}
                 stages={activePlan.plan.stages}
+                currentStage={plan.currentStage}
                 doneTaskIds={activePlan.doneTaskIds}
                 onToggleTask={handleToggleTask}
               />

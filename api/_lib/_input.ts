@@ -1,4 +1,5 @@
-import type { BudgetTier, CheckinRequest, PlanRequest, Skill } from "../../src/data/hobby-types.ts";
+import type { BudgetRange, BudgetTier, CheckinRequest, PlanRequest, Skill } from "../../src/data/hobby-types.ts";
+import { BUDGET_LIMIT, isBudgetRange, tierForBudget } from "../../src/data/plan-config.ts";
 
 export function record(value: unknown): Record<string, unknown> | undefined {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return undefined;
@@ -40,7 +41,7 @@ function readSkills(value: unknown): Skill[] {
 }
 
 export function normalize(body: unknown):
-  | { input: PlanRequest; eligible: boolean }
+  | { input: PlanRequest & { range?: BudgetRange; settings?: unknown }; eligible: boolean }
   | { input: CheckinRequest; eligible: boolean } {
   const fields = record(body);
   const hobby = shortText(fields?.hobby, 20);
@@ -57,11 +58,22 @@ export function normalize(body: unknown):
         completedItemsCount: count(fields.completedItemsCount),
         completedTasksCount: count(fields.completedTasksCount),
         skills,
+        tags: Array.isArray(fields.tags) ? [...new Set(fields.tags.slice(0, 6).flatMap((tag) => {
+          const label = shortText(tag, 20);
+          return label ? [label] : [];
+        }))] : [],
       },
     };
   }
+  const hasRange = fields && ("minBudget" in fields || "maxBudget" in fields);
+  const minBudget = integer(fields?.minBudget, 0, BUDGET_LIMIT) ? fields.minBudget : 0;
+  const maxBudget = integer(fields?.maxBudget, 1, BUDGET_LIMIT) ? fields.maxBudget : budget(fields?.budgetTier);
+  const range = hasRange ? { minBudget: Math.min(minBudget, maxBudget), maxBudget } : undefined;
   return {
     eligible: fields?.mode === "plan" && Boolean(hobby),
-    input: { mode: "plan", hobby: hobby ?? "手冲咖啡", budgetTier: budget(fields?.budgetTier) },
+    input: {
+      mode: "plan", hobby: hobby ?? "手冲咖啡", budgetTier: range ? tierForBudget(range.maxBudget) : budget(fields?.budgetTier),
+      ...(range ? { range, settings: isBudgetRange(fields?.config) ? fields.config : undefined } : {}),
+    },
   };
 }

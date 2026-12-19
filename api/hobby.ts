@@ -1,6 +1,8 @@
 export const config = { maxDuration: 30 };
 
 import type { CheckinResponse, HobbyPlanResponse } from "../src/data/hobby-types.ts";
+import { withCheckinFeedback } from "../src/data/checkin.ts";
+import { configurePlan } from "../src/data/plan-config.ts";
 import { requestAI, sanitizeCheckin, sanitizePlan } from "./_lib/_ai.ts";
 import { normalize } from "./_lib/_input.ts";
 import { fallbackCheckin, fallbackPlan } from "./_lib/fallback.ts";
@@ -50,11 +52,15 @@ export default {
     const modelData = eligible ? await requestAI(input) : undefined;
     if (input.mode === "checkin") {
       const ai = sanitizeCheckin(modelData, input);
-      if (ai) return json({ ok: true, source: "ai", data: ai });
-      return json({ ok: true, source: "fallback", data: fallbackCheckin(input) });
+      return json({
+        ok: true, source: ai ? "ai" : "fallback",
+        data: withCheckinFeedback(ai ?? fallbackCheckin(input), input.skills, input.message),
+      });
     }
     const ai = sanitizePlan(modelData, input);
-    if (ai) return json({ ok: true, source: "ai", data: ai });
-    return json({ ok: true, source: "fallback", data: fallbackPlan(input) });
+    const plan = ai ?? fallbackPlan(input);
+    return json({ ok: true, source: ai ? "ai" : "fallback",
+      data: input.range ? configurePlan(plan, input.range, input.settings) : plan,
+    });
   },
 };

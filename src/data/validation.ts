@@ -1,4 +1,4 @@
-import type { BudgetTier, CheckinResult, HobbyPlan, Skill } from "./hobby-types.ts";
+import type { BudgetTier, CheckinFeedback, CheckinResult, HobbyPlan, Skill } from "./hobby-types.ts";
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -41,4 +41,13 @@ export function isCheckinResult(value: unknown): value is CheckinResult {
     && value.deltas.every((delta) => isRecord(delta) && hasText(delta.name) && isInteger(delta.add, 0, 12))
     && new Set(value.deltas.map((delta) => delta.name)).size === value.deltas.length
     && value.totalAdd === value.deltas.reduce((sum, delta) => sum + delta.add, 0);
+}
+
+export function isCheckinFeedback(value: unknown): value is CheckinFeedback {
+  if (!isRecord(value) || !isCheckinResult(value)) return false;
+  const { radarAfter } = value;
+  return value.scoreDelta === value.totalAdd
+    && hasText(value.highlight) && hasText(value.issue) && value.nextSingleAction === value.nextTip
+    && isRecord(radarAfter) && Object.keys(radarAfter).length === value.deltas.length
+    && value.deltas.every(({ name }) => Object.hasOwn(radarAfter, name) && isInteger(radarAfter[name], 0, 100));
 }

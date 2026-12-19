@@ -13,7 +13,9 @@ interface CheckinPanelProps {
   isSubmitting: boolean;
   errorMessage: string | null;
   lastCheckin: CheckinRecord | null;
-  onSubmitCheckin: (message: string) => void;
+  history: CheckinRecord[];
+  shortcutTags: string[];
+  onSubmitCheckin: (message: string, tags: string[]) => Promise<boolean>;
   canRetry: boolean;
 }
 
@@ -33,6 +35,8 @@ export function CheckinPanel({
   isSubmitting,
   errorMessage,
   lastCheckin,
+  history,
+  shortcutTags,
   onSubmitCheckin,
   canRetry,
 }: CheckinPanelProps) {
@@ -41,7 +45,9 @@ export function CheckinPanel({
 
   const [touched, setTouched] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [tags, setTags] = useState<string[]>([]);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const historyRef = useRef<HTMLDialogElement>(null);
 
   const normalized = message.replace(/[\r\n]+/g, " ").trim();
   const charCount = codePointLength(normalized);
@@ -65,7 +71,9 @@ export function CheckinPanel({
       return;
     }
     setValidationError(null);
-    onSubmitCheckin(normalized);
+    void onSubmitCheckin(normalized, tags).then((saved) => {
+      if (saved) setTags([]);
+    });
   }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -88,8 +96,11 @@ export function CheckinPanel({
       <section id="today-checkin" tabIndex={-1} className="panel checkin-composer" aria-labelledby="checkin-heading">
         <div className="panel-header">
           <h2 id="checkin-heading">今日打卡</h2>
-          <div className="streak-badge" aria-label={`连续打卡 ${streakDays} 天`}>
-            连续 <strong>{streakDays}</strong> 天
+          <div className="checkin-header-actions">
+            <button type="button" className="secondary-btn" onClick={() => historyRef.current?.showModal()}>历史记录</button>
+            <div className="streak-badge" aria-label={`连续打卡 ${streakDays} 天`}>
+              连续 <strong>{streakDays}</strong> 天
+            </div>
           </div>
         </div>
 
@@ -103,6 +114,15 @@ export function CheckinPanel({
               >
                 {charCount}/200
               </span>
+            </div>
+            <div className="checkin-tags" role="group" aria-label="打卡快捷标签">
+              {shortcutTags.map((tag) => (
+                <button key={tag} type="button" className="pill-btn" disabled={isSubmitting}
+                  aria-pressed={tags.includes(tag)}
+                  onClick={() => setTags((current) => current.includes(tag)
+                    ? current.filter((selected) => selected !== tag) : [...current, tag])}
+                >{tag}</button>
+              ))}
             </div>
             <textarea
               ref={inputRef}
@@ -176,7 +196,7 @@ export function CheckinPanel({
             </div>
 
             <div className="feedback-score-hero">
-              <strong className="feedback-score-big">+{lastCheckin.result.totalAdd} 分</strong>
+              <strong className="feedback-score-big">+{lastCheckin.result.scoreDelta ?? lastCheckin.result.totalAdd} 分</strong>
               {lastCheckinTime && Number.isFinite(lastCheckinTime.getTime()) && (
                 <time className="checkin-date" dateTime={lastCheckinTime.toISOString()}>
                   {lastCheckinTime.toLocaleDateString("zh-CN", { month: "long", day: "numeric" })}
@@ -185,12 +205,13 @@ export function CheckinPanel({
               <span className="feedback-message-quote">「{lastCheckin.message}」</span>
             </div>
 
-            <p className="checkin-reason">{lastCheckin.result.reason}</p>
-
-            <div className="next-tip-box">
-              <span className="next-tip-label">下次建议</span>
-              <p className="next-tip-text">{lastCheckin.result.nextTip}</p>
-            </div>
+            <dl className="checkin-feedback-fields">
+              <div><dt>本次亮点</dt><dd>{lastCheckin.result.highlight ?? lastCheckin.result.reason}</dd></div>
+              <div><dt>发现的问题</dt><dd>{lastCheckin.result.issue ?? "这条打卡未记录问题。"}</dd></div>
+              <div className="next-tip-box"><dt>明天只改这一件事</dt>
+                <dd>{lastCheckin.result.nextSingleAction ?? lastCheckin.result.nextTip}</dd>
+              </div>
+            </dl>
           </>
         ) : (
           <div className="feedback-empty">
@@ -213,6 +234,31 @@ export function CheckinPanel({
           </div>
         )}
       </section>
+      <dialog ref={historyRef} className="checkin-history" aria-labelledby="checkin-history-heading">
+        <header className="checkin-history-header">
+          <div><h2 id="checkin-history-heading">历史记录</h2><p>{hobby} · {history.length} 条</p></div>
+          <form method="dialog"><button type="submit" className="secondary-btn" autoFocus>关闭</button></form>
+        </header>
+        {history.length === 0 ? <p className="history-empty">第一条打卡会出现在这里。</p> : (
+          <ol className="checkin-timeline">
+            {[...history].sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp)).map((entry, index) => (
+              <li key={`${entry.timestamp}-${index}`}>
+                <div className="history-item-heading">
+                  <time dateTime={entry.timestamp}>{new Date(entry.timestamp).toLocaleString("zh-CN", {
+                    year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit",
+                  })}</time>
+                  <strong>+{entry.result.scoreDelta ?? entry.result.totalAdd} 分</strong>
+                </div>
+                <p>{entry.message}</p>
+                {entry.tags.length > 0 && <ul className="history-tags" aria-label="记录标签">
+                  {entry.tags.map((tag, tagIndex) => <li key={`${tag}-${tagIndex}`}>{tag}</li>)}
+                </ul>}
+                {entry.result.deltas.length > 0 && <small>{entry.result.deltas.map(({ name, add }) => `${name} +${add}`).join(" · ")}</small>}
+              </li>
+            ))}
+          </ol>
+        )}
+      </dialog>
     </div>
   );
 }
